@@ -31,7 +31,7 @@ SEASON_PROMPTS = [
     STYLE_ANCHOR + "scattered dry curling leaf pattern, faded leaf silhouettes, sharp focus, crisp leaf edges, detailed leaf veins, late autumn leaf motif",
 ]
 
-SEASON_DURATION = 20  # TEMPORAIRE pour test visuel rapide — remettre à 150 avant l'installation finale
+SEASON_DURATION = 150
 IMG_SIZE        = 512
 TARGET_FPS      = 12
 CAMERA_INDEX    = 0     # changer si la webcam n'est pas le device 0

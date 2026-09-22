@@ -18,15 +18,17 @@ except ImportError:
 
 GL_RGBA = 0x1908
 
+STYLE_ANCHOR = "painterly organic texture, soft brushstrokes, "
+
 SEASON_PROMPTS = [
-    "scattered frosted leaf pattern, icy leaf silhouettes, sharp focus, crisp leaf edges, detailed leaf veins, white winter leaf motif",
-    "scattered budding leaf pattern, pale green leaf silhouettes, sharp focus, crisp leaf edges, detailed leaf veins, early spring leaf motif",
-    "scattered fresh green leaf pattern, vivid leaf silhouettes, sharp focus, crisp leaf edges, detailed leaf veins, spring leaf motif",
-    "dense scattered green leaf pattern, bold leaf silhouettes, sharp focus, crisp leaf edges, detailed leaf veins, summer leaf motif",
-    "scattered tropical leaf pattern, large leaf silhouettes, sharp focus, crisp leaf edges, detailed leaf veins, jungle leaf motif",
-    "scattered orange and red leaf pattern, autumn leaf silhouettes, sharp focus, crisp leaf edges, detailed leaf veins, warm leaf motif",
-    "scattered fallen leaf pattern, crisp red and brown leaf silhouettes, sharp focus, detailed leaf veins, autumn leaf motif",
-    "scattered dry curling leaf pattern, faded leaf silhouettes, sharp focus, crisp leaf edges, detailed leaf veins, late autumn leaf motif",
+    STYLE_ANCHOR + "scattered frosted leaf pattern, icy leaf silhouettes, sharp focus, crisp leaf edges, detailed leaf veins, white winter leaf motif",
+    STYLE_ANCHOR + "scattered budding leaf pattern, pale green leaf silhouettes, sharp focus, crisp leaf edges, detailed leaf veins, early spring leaf motif",
+    STYLE_ANCHOR + "scattered fresh green leaf pattern, vivid leaf silhouettes, sharp focus, crisp leaf edges, detailed leaf veins, spring leaf motif",
+    STYLE_ANCHOR + "dense scattered green leaf pattern, bold leaf silhouettes, sharp focus, crisp leaf edges, detailed leaf veins, summer leaf motif",
+    STYLE_ANCHOR + "scattered tropical leaf pattern, large leaf silhouettes, sharp focus, crisp leaf edges, detailed leaf veins, jungle leaf motif",
+    STYLE_ANCHOR + "scattered orange and red leaf pattern, autumn leaf silhouettes, sharp focus, crisp leaf edges, detailed leaf veins, warm leaf motif",
+    STYLE_ANCHOR + "scattered fallen leaf pattern, crisp red and brown leaf silhouettes, sharp focus, detailed leaf veins, autumn leaf motif",
+    STYLE_ANCHOR + "scattered dry curling leaf pattern, faded leaf silhouettes, sharp focus, crisp leaf edges, detailed leaf veins, late autumn leaf motif",
 ]
 
 SEASON_DURATION = 20  # TEMPORAIRE pour test visuel rapide — remettre à 150 avant l'installation finale

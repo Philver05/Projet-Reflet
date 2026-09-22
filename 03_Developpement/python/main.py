@@ -62,7 +62,24 @@ def season_cycle():
 
 
 def motion_intensity(gray):
-    return min(np.sum(gray > 30) / gray.size, 1.0)
+    fraction = np.sum(gray > 60) / gray.size
+    return min(fraction, 1.0) ** 1.5
+
+
+def procedural_noise(h, w, scale=16, octaves=3):
+    """Bruit organique multi-octaves (upscale de bruit aléatoire basse résolution),
+    sans dépendance externe. Sert de matière visuelle supplémentaire pour SD-Turbo,
+    comme le 'compositing procedural noise' de la référence Media Workshop."""
+    noise_img = np.zeros((h, w), dtype=np.float32)
+    amplitude, total_amp, cur_scale = 1.0, 0.0, scale
+    for _ in range(octaves):
+        cur_scale = max(cur_scale, 2)
+        small = np.random.rand(cur_scale, cur_scale).astype(np.float32)
+        noise_img += cv2.resize(small, (w, h), interpolation=cv2.INTER_CUBIC) * amplitude
+        total_amp += amplitude
+        amplitude *= 0.5
+        cur_scale //= 2
+    return noise_img / total_amp
 
 
 def run():
@@ -124,7 +141,16 @@ def run():
         with prompt_lock:
             prompt = SEASON_PROMPTS[current_prompt_index]
 
-        pil_input = Image.fromarray(cv2.cvtColor(motion_frame, cv2.COLOR_BGR2RGB))
+        # Bruit procédural composé uniquement dans la zone de mouvement : donne à SD-Turbo
+        # une texture organique de départ plutôt qu'une traînée plate (cf. Reference-Video.md).
+        noise = procedural_noise(IMG_SIZE, IMG_SIZE, scale=24, octaves=3)
+        noise_rgb = np.repeat(noise[:, :, None], 3, axis=2) * 255.0
+        motion_norm = (cv2.cvtColor(motion_frame, cv2.COLOR_BGR2GRAY).astype(np.float32) / 255.0)
+        noise_mask = np.repeat(motion_norm[:, :, None], 3, axis=2)
+        textured_frame = np.clip(motion_frame.astype(np.float32) + noise_rgb * noise_mask * 0.6, 0, 255)
+        textured_frame = textured_frame.astype(np.uint8)
+
+        pil_input = Image.fromarray(cv2.cvtColor(textured_frame, cv2.COLOR_BGR2RGB))
 
         t_pipe = time.time()
         result = pipe(

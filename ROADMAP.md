@@ -23,9 +23,10 @@ Mis à jour automatiquement à chaque étape complétée. Référence visuelle c
 
 ## Phase 3 — Matériel physique
 
-- [x] **Test sur mur avec le projecteur** — pas de boucle caméra/projecteur observée, image stable au repos. Mais probablement parce que la caméra n'est pas orientée directement vers le mur (angle différent du cône de projection). Ne valide PAS encore le cas du sol.
-- [ ] **Retester spécifiquement en configuration sol** (caméra en surplomb, plafond, pointant droit vers le bas sur la même zone que le projecteur) — c'est cette configuration précise qui pose problème dans la référence, pas le mur.
-- [ ] Éclairage infrarouge + filtre passe-IR 850nm sur la caméra (à réévaluer selon le résultat du test au sol)
+- [x] **Test sur mur avec le projecteur** — pas de boucle caméra/projecteur observée, image stable au repos.
+- [x] **Test caméra pointée directement vers la zone projetée** (simulation approximative du cas sol) — bougé devant, puis arrêté : l'image redevient noire/stable, pas de boucle qui s'emballe. Hypothèse : notre FPS bas (~2) et le masquage (confine à noir hors mouvement) limitent le risque, contrairement au setup plus rapide de la référence.
+- [ ] **Test définitif en vraie configuration sol** (caméra en surplomb réel, plafond, distance/angle/luminosité ambiante de l'installation finale) — le test actuel est encourageant mais approximatif, pas encore une garantie.
+- [ ] Éclairage infrarouge + filtre passe-IR 850nm sur la caméra — semble moins urgent vu les 2 tests positifs, à garder en solution de secours si le test définitif au sol montre un problème
 - [ ] Positionnement physique caméra/projecteur (hauteur, angle) pour l'installation finale au sol
 - [ ] Test avec plusieurs personnes en mouvement réel
 
@@ -41,3 +42,4 @@ Mis à jour automatiquement à chaque étape complétée. Référence visuelle c
 
 - **2026-09-22** — Pipeline Python de bout en bout validé sur PC de l'école (~2,3-2,4 FPS). Git initialisé, 4 commits. Masquage, bruit procédural, style cohérent tous validés visuellement.
 - **2026-09-22** — Premier test avec vrai projecteur, projection sur mur. Window COMP fonctionnel. Pas de boucle caméra/projecteur observée — à retester en configuration sol avant de conclure qu'on n'a pas besoin d'IR.
+- **2026-09-22** — Caméra pointée directement vers la zone projetée + mouvement réel testé : pas de boucle, image redevient stable au repos. Résultat encourageant pour se passer du filtre IR, mais pas encore testé en vraie config sol (angle/distance/luminosité réels).

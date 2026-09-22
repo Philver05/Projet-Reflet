@@ -18,13 +18,14 @@ Mis à jour automatiquement à chaque étape complétée. Référence visuelle c
 
 - [x] Réception Spout fonctionnelle
 - [x] Réseau nettoyé (nœud dupliqué supprimé)
-- [ ] Window COMP branché sur un vrai projecteur
+- [x] Window COMP branché sur un vrai projecteur (testé sur mur, écran étendu, Display=1)
 - [ ] Calibration : aligner la zone projetée avec la zone captée par la caméra
 
 ## Phase 3 — Matériel physique
 
-- [ ] **Test sur mur avec le projecteur disponible** — en cours, vérifier si la boucle caméra/projecteur se manifeste avant d'investir dans l'IR
-- [ ] Éclairage infrarouge + filtre passe-IR 850nm sur la caméra (si le test sur mur montre que c'est nécessaire, ou en prévision du passage au sol)
+- [x] **Test sur mur avec le projecteur** — pas de boucle caméra/projecteur observée, image stable au repos. Mais probablement parce que la caméra n'est pas orientée directement vers le mur (angle différent du cône de projection). Ne valide PAS encore le cas du sol.
+- [ ] **Retester spécifiquement en configuration sol** (caméra en surplomb, plafond, pointant droit vers le bas sur la même zone que le projecteur) — c'est cette configuration précise qui pose problème dans la référence, pas le mur.
+- [ ] Éclairage infrarouge + filtre passe-IR 850nm sur la caméra (à réévaluer selon le résultat du test au sol)
 - [ ] Positionnement physique caméra/projecteur (hauteur, angle) pour l'installation finale au sol
 - [ ] Test avec plusieurs personnes en mouvement réel
 
@@ -39,3 +40,4 @@ Mis à jour automatiquement à chaque étape complétée. Référence visuelle c
 ## Journal des étapes
 
 - **2026-09-22** — Pipeline Python de bout en bout validé sur PC de l'école (~2,3-2,4 FPS). Git initialisé, 4 commits. Masquage, bruit procédural, style cohérent tous validés visuellement.
+- **2026-09-22** — Premier test avec vrai projecteur, projection sur mur. Window COMP fonctionnel. Pas de boucle caméra/projecteur observée — à retester en configuration sol avant de conclure qu'on n'a pas besoin d'IR.

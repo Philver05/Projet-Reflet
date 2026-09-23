@@ -11,8 +11,9 @@ Mis à jour automatiquement à chaque étape complétée. Référence visuelle c
 - [x] Masquage : la génération reste confinée à la trace du mouvement
 - [x] Bruit procédural pour la texture/netteté
 - [x] Style cohérent (ancrage "painterly organic texture")
-- [x] StreamDiffusion + TensorRT installés et fonctionnels via TouchDiffusion (olegchomp, gratuit) sur le laptop, dans `C:\TD-AI\TouchDiffusion\`. Moteur compilé pour sd-turbo 512x512, **13 FPS attendus** (vs ~2,3 FPS avec le pipeline diffusers actuel).
-- [ ] Intégrer `TouchDiffusion.tox` dans le projet TouchDesigner de Reflet et connecter la traînée de mouvement en entrée
+- [x] StreamDiffusion + TensorRT installés et le moteur compilé avec succès via TouchDiffusion (olegchomp, gratuit) sur le laptop, dans `C:\TD-AI\TouchDiffusion\`. Moteur sd-turbo 512x512 prêt, **13 FPS attendus** (vs ~2,3 FPS avec le pipeline diffusers actuel).
+- [x] `TouchDiffusion.tox` intégré dans `reflet.12.toe`, entrée connectée à la traînée de mouvement, image confirmée présente (512x512, contenu réel visible dans le composant).
+- [ ] **BLOQUÉ** : "Load engine" échoue systématiquement avec `tdError: dataType must be numpy.uint8, numpy.uint16, numpy.float32` sur `top.cudaMemory()`, malgré résolution et format de pixel corrects confirmés. Persiste même après redémarrage complet de TD. Probablement un bug de compatibilité entre le driver GPU très récent (617.14) et TensorRT 9.0.1/TouchDiffusion (projet vieux de ~2 ans, "early testing phase"). Voir `tasks/lessons.md` pour le détail du diagnostic. À reprendre plus tard, éventuellement avec un driver différent ou une version plus récente du projet.
 
 ## Phase 2 — Sortie TouchDesigner
 

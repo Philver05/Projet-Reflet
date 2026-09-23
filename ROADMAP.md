@@ -11,8 +11,8 @@ Mis à jour automatiquement à chaque étape complétée. Référence visuelle c
 - [x] Masquage : la génération reste confinée à la trace du mouvement
 - [x] Bruit procédural pour la texture/netteté
 - [x] Style cohérent (ancrage "painterly organic texture")
-- [ ] StreamDiffusion (cohérence entre frames, moins de scintillement) — après solidification de la base
-- [ ] TensorRT (vitesse) — optionnel, après StreamDiffusion
+- [x] StreamDiffusion + TensorRT installés et fonctionnels via TouchDiffusion (olegchomp, gratuit) sur le laptop, dans `C:\TD-AI\TouchDiffusion\`. Moteur compilé pour sd-turbo 512x512, **13 FPS attendus** (vs ~2,3 FPS avec le pipeline diffusers actuel).
+- [ ] Intégrer `TouchDiffusion.tox` dans le projet TouchDesigner de Reflet et connecter la traînée de mouvement en entrée
 
 ## Phase 2 — Sortie TouchDesigner
 
@@ -43,3 +43,4 @@ Mis à jour automatiquement à chaque étape complétée. Référence visuelle c
 - **2026-09-22** — Pipeline Python de bout en bout validé sur PC de l'école (~2,3-2,4 FPS). Git initialisé, 4 commits. Masquage, bruit procédural, style cohérent tous validés visuellement.
 - **2026-09-22** — Premier test avec vrai projecteur, projection sur mur. Window COMP fonctionnel. Pas de boucle caméra/projecteur observée — à retester en configuration sol avant de conclure qu'on n'a pas besoin d'IR.
 - **2026-09-22** — Caméra pointée directement vers la zone projetée + mouvement réel testé : pas de boucle, image redevient stable au repos. Résultat encourageant pour se passer du filtre IR, mais pas encore testé en vraie config sol (angle/distance/luminosité réels).
+- **2026-09-22** — StreamDiffusion + TensorRT installés (TouchDiffusion, gratuit) sur le laptop après plusieurs bugs de compatibilité (driver GPU rétrogradé par erreur puis réparé, numpy, polygraphy manquant puis incompatible, un patch de code appliqué). Moteur compilé avec succès : 13 FPS attendus pour sd-turbo 512x512.

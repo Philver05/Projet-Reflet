@@ -40,3 +40,16 @@ Images sauvegardées dans `04_Documentation/reference-video/`.
 - Le style est très saturé, coloré, organique — pas photoréaliste, plutôt peint/stylisé
 
 C'est le niveau de qualité/style à viser une fois le pipeline stabilisé.
+
+---
+
+## Captures techniques complémentaires (revisionné le 30 sept 2026)
+
+En plus des captures de résultat visuel ci-dessus, ces frames montrent directement leur réseau TouchDesigner et leur matériel :
+
+- `06-reseau-td-extraction-mouvement.jpg` — le réseau complet : `lfo1 → circle1 → cache1/cacheselect1 → sub1 → null1 → feedback1 → level1 → comp1 → out1`. Confirme le pattern qu'on utilise nous-mêmes.
+- `07-composition-bruit-td.jpg` — ils utilisent un TOP `Noise` natif de TouchDesigner pour le bruit procédural, alors qu'on génère le nôtre à la main en numpy (multi-octaves, sans dépendance). Les deux approches sont valables ; la nôtre reste pertinente puisque notre extraction de mouvement est déjà en Python.
+- `08-table-prompts-rotation.jpg` — leur table de prompts (Dartmoor, abstract, vibrant, etc.) pilotée par indexation automatisée + OSC. StreamDiffusionTD expose justement des contrôles OSC (confirmé dans nos propres logs de session), une piste pour remplacer notre rotation de saisons codée en dur par un système piloté depuis TD si on veut aller plus loin.
+- `09-filtre-ir-850nm-physique.jpg` — le filtre passe-IR 850nm concret, un petit accessoire clipsé sur l'objectif de la caméra. Confirme que ce n'est pas un gros montage, juste un filtre optique à installer avant la projection finale.
+- `10-pas-de-lidar-vision-mouvement.jpg` — confirmation visuelle qu'ils n'utilisent aucun capteur de profondeur ni tracking, juste la vision par ordinateur basique (soustraction d'image). Notre approche minimaliste est donc la bonne direction, pas une simplification excessive.
+- `11-resultat-final-installation.jpg` — vue d'ensemble du lieu avec le rendu final projeté au sol, pour le niveau d'ambition global de l'installation.

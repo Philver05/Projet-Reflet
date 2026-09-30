@@ -27,14 +27,16 @@ TouchDesigner (composition, sortie)
 Projecteur
 ```
 
-Deux pipelines de génération coexistent dans ce projet, à des stades différents de maturité :
+Deux pipelines de génération coexistent dans ce projet :
 
 | | Pipeline diffusers | Pipeline StreamDiffusionTD |
 |---|---|---|
-| Statut | Stable, production actuelle | Fonctionnel, en cours de finalisation |
-| Vitesse | ~2,3-2,7 FPS | ~2,5-8 FPS selon la machine |
+| Statut | Stable, solution de secours | **Retenu comme pipeline de production** |
+| Vitesse | ~2,3-2,7 FPS | ~14,8 FPS |
 | Intégration | Python autonome + Spout vers TouchDesigner | Natif dans TouchDesigner (TensorRT) |
-| Modèle | SD-Turbo | SD-Turbo ou SDXL-Turbo selon la VRAM disponible |
+| Modèle | SD-Turbo | SD-Turbo |
+
+SDXL-Turbo a d'abord été testé pour StreamDiffusionTD (qualité visuelle jugée supérieure en comparaison directe), mais saturait toute la VRAM disponible (12 Go) pour un gain de vitesse presque nul par rapport au pipeline diffusers. Le cas d'usage réel (des motifs de feuilles générés sur une traînée de mouvement déjà bien définie par le masque) ne nécessitait pas la capacité de représentation complète d'un modèle XL. Le passage à SD-Turbo a donné un gain de vitesse marqué (~6x) avec une qualité jugée équivalente sur les prompts du projet, et une marge de VRAM confortable pour la stabilité longue durée visée en fin de projet.
 
 ## Fonctionnalités
 
@@ -61,11 +63,13 @@ Deux pipelines de génération coexistent dans ce projet, à des stades différe
 
 **Une case à cocher qui ne protège pas ce qu'elle promet.** L'installation de CUDA Toolkit a rétrogradé silencieusement le driver GPU (610→522), cassant torch au passage, alors même que l'option "Driver components" avait été explicitement décochée dans l'installation personnalisée. La leçon retenue : après toute installation de CUDA Toolkit, revérifier systématiquement la version du driver plutôt que de faire confiance à une case à cocher.
 
+**Remettre en question sa propre décision face à de nouvelles données.** SDXL-Turbo avait été retenu comme modèle de production après une comparaison visuelle jugeant sa qualité supérieure à SD-Turbo. Mais ce choix n'avait jamais été confronté à des chiffres : SDXL-Turbo saturait toute la VRAM disponible (12/12 Go) pour un FPS à peine meilleur que le pipeline de secours. Un simple test A/B direct dans StreamDiffusionTD a montré que SD-Turbo suffisait largement pour le cas d'usage réel (des motifs de feuilles sur une zone de mouvement déjà bien définie), avec un gain de vitesse de ~6x (14,8 FPS contre ~2,1-2,5) et une marge de VRAM confortable. La première décision n'était pas mauvaise en soi, elle manquait juste de données de comparaison directe.
+
 D'autres décisions du même genre sont documentées au fil du projet dans [ROADMAP.md](ROADMAP.md) et [tasks/lessons.md](../tasks/lessons.md).
 
 ## Installation
 
-Voir [SETUP.md](SETUP.md) pour le pipeline diffusers (production actuelle), et [03_Developpement/GUIDE-Installation-StreamDiffusionTD-PC-Ecole.md](03_Developpement/GUIDE-Installation-StreamDiffusionTD-PC-Ecole.md) pour StreamDiffusionTD, avec un script d'installation semi-automatisé qui détecte la VRAM disponible et choisit la bonne configuration.
+Voir [SETUP.md](SETUP.md) pour le pipeline diffusers (solution de secours), et [03_Developpement/GUIDE-Installation-StreamDiffusionTD-PC-Ecole.md](03_Developpement/GUIDE-Installation-StreamDiffusionTD-PC-Ecole.md) pour StreamDiffusionTD (pipeline de production), avec un script d'installation semi-automatisé qui détecte la VRAM disponible et choisit la bonne configuration.
 
 ## Captures
 

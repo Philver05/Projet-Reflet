@@ -46,6 +46,10 @@ revele_flou = op('/project1/revele_flou')
 if revele_flou:
     revele_flou.inputConnectors[0].connect(forme)
 
+energie_analyse = op('/project1/energie_analyse')
+if energie_analyse:
+    energie_analyse.inputConnectors[0].connect(forme)
+
 for i, noeud in enumerate((flou1, flou2, forme, bruit, entree)):
     noeud.nodeX = masque.nodeX + 150 * i
     noeud.nodeY = masque.nodeY - 500

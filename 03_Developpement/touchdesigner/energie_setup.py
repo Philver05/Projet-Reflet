@@ -6,9 +6,9 @@ PROMPTS = [
     "explosion of blooming wildflowers, blue cornflowers, white daisies with yellow centers, purple bellflowers, pink cosmos" + STYLE_ANCHOR,
 ]
 
-# Mesuré au PC de l'école : bruit de fond au repos ~0.006, mouvement réel entre 0.14 et 0.49
-ENERGIE_MIN = 0.01
-ENERGIE_MAX = 0.3
+# Mesuré sur org_forme (blob flouté et seuillé) : scène vide ~0.003, mouvement ~0.11, pic ~0.31
+ENERGIE_MIN = 0.02
+ENERGIE_MAX = 0.25
 
 reseau = op('/project1')
 sd = op('/project1/StreamDiffusionTD')
@@ -20,7 +20,8 @@ def obtenir(nom, type_op):
 
 
 analyse = obtenir('energie_analyse', analyzeTOP)
-analyse.inputConnectors[0].connect(masque)
+# Le blob de org_forme élimine le bruit de la webcam en pièce sombre : la moyenne brute de MotionMask restait noyée dedans
+analyse.inputConnectors[0].connect(op('/project1/org_forme') or masque)
 # En 8 bits, la moyenne d'un masque presque noir est arrondie à 1/255 ou 2/255 et ne suit plus le mouvement
 analyse.par.format = 'rgba32float'
 

@@ -53,3 +53,14 @@ En plus des captures de résultat visuel ci-dessus, ces frames montrent directem
 - `09-filtre-ir-850nm-physique.jpg` — le filtre passe-IR 850nm concret, un petit accessoire clipsé sur l'objectif de la caméra. Confirme que ce n'est pas un gros montage, juste un filtre optique à installer avant la projection finale.
 - `10-pas-de-lidar-vision-mouvement.jpg` — confirmation visuelle qu'ils n'utilisent aucun capteur de profondeur ni tracking, juste la vision par ordinateur basique (soustraction d'image). Notre approche minimaliste est donc la bonne direction, pas une simplification excessive.
 - `11-resultat-final-installation.jpg` — vue d'ensemble du lieu avec le rendu final projeté au sol, pour le niveau d'ambition global de l'installation.
+
+---
+
+## Revisionnage en haute résolution (30 sept 2026, soir) : ce qui est réutilisable chez nous
+
+Vidéo revue en 1024 px de large pour lire les noms de nodes et le texte affiché à l'écran.
+
+- `12-chaine-effets-formes-organiques-bruit.jpg` — leur chaîne d'effets juste avant StreamDiffusion : `level10 → blur3 → blur3 → level12`. Ils floutent la traînée puis remontent le contraste avec un Level, ce qui transforme une silhouette découpée en blobs blancs arrondis aux bords nets (« organic shapes »). Ensuite, un `noise1` (Noise TOP) est composité dans ce blob (`comp2`) : StreamDiffusion reçoit une forme organique remplie d'un bruit multicolore, pas une silhouette blanche plate. **Écart avec notre pipeline TD** : `MotionMask` entre brut dans StreamDiffusionTD. Le bruit procédural de notre pipeline Python (`procedural_noise`) n'a jamais été reproduit côté TD.
+- `13-table-prompts-texte.jpg` — leur table de prompts lisible dans un éditeur. Prompts longs et descriptifs, tous axés prairies de fleurs sauvages britanniques, avec des termes récurrents : vue du dessus (« top-down perspective / camera angle »), couverture organique continue, pétales très détaillés, lumière douce et uniforme, espacement clair entre les grappes, douceur picturale sur base photoréaliste. Plusieurs dépassent la limite de 77 tokens de CLIP et sont donc tronqués par le modèle : la fin de ces prompts n'a pas d'effet.
+- `14-generation-sur-fond-noir.jpg` — leur sortie brute : des grappes de fleurs isolées sur fond noir, avec tiges, qui suivent la forme du blob. Même logique que notre fond noir + masquage.
+- `15-timer-count-streamdeck-osc.jpg` — leur changement de prompt : des `Timer CHOP` (états ready/running/done) qui incrémentent des `Count CHOP` servant d'index dans la table, plus un Stream Deck (Elgato) qui déclenche des changements de style en direct via OSC. Équivalent sans matériel : un `Keyboard In CHOP`.

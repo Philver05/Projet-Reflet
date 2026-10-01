@@ -32,7 +32,7 @@ Deux pipelines de génération coexistent dans ce projet :
 | | Pipeline diffusers | Pipeline StreamDiffusionTD |
 |---|---|---|
 | Statut | Stable, solution de secours | **Retenu comme pipeline de production** |
-| Vitesse | ~2,3-2,7 FPS | ~14,8 FPS |
+| Vitesse | ~2,3-2,7 FPS | ~14,8 FPS en 512×512 ; 8,2 FPS sur le laptop (6 Go) avec la cohérence temporelle V2V |
 | Intégration | Python autonome + Spout vers TouchDesigner | Natif dans TouchDesigner (TensorRT) |
 | Modèle | SD-Turbo | SD-Turbo |
 
@@ -43,9 +43,12 @@ SDXL-Turbo a d'abord été testé pour StreamDiffusionTD (qualité visuelle jug�
 - Extraction de mouvement en temps réel avec traînée à mémoire (feedback loop en numpy)
 - Masquage : la génération IA reste confinée à la zone réellement parcourue, pas appliquée à l'image entière
 - Bruit procédural composé sur la traînée avant diffusion, pour une texture plus détaillée
-- Ancrage de style ("painterly organic texture") pour une cohérence visuelle d'une génération à l'autre
-- Rotation de prompts par saison
+- **L'énergie fait fleurir** : la quantité de mouvement fait évoluer la végétation de feuilles en bourgeons puis en fleurs, par un mélange de trois prompts pondérés en temps réel
+- **Formes organiques** : la traînée est arrondie en blobs (flou + seuil) et remplie de bruit coloré avant la génération, d'après la chaîne d'effets de la vidéo de référence
+- **Révélation lente** : la végétation apparaît progressivement et meurt doucement après le passage, au lieu de s'éteindre d'un coup
+- Ancrage de style (vue du dessus, pétales détaillés, fond noir) pour une cohérence visuelle d'une génération à l'autre
 - Sortie projecteur via TouchDesigner (Window COMP, écran étendu)
+- Réglages posés par scripts Python exécutés dans le Textport ([`03_Developpement/touchdesigner/`](03_Developpement/touchdesigner/)), pour reproduire la configuration d'une machine à l'autre
 
 ## Stack et choix techniques
 
@@ -64,6 +67,8 @@ SDXL-Turbo a d'abord été testé pour StreamDiffusionTD (qualité visuelle jug�
 **Une case à cocher qui ne protège pas ce qu'elle promet.** L'installation de CUDA Toolkit a rétrogradé silencieusement le driver GPU (610→522), cassant torch au passage, alors même que l'option "Driver components" avait été explicitement décochée dans l'installation personnalisée. La leçon retenue : après toute installation de CUDA Toolkit, revérifier systématiquement la version du driver plutôt que de faire confiance à une case à cocher.
 
 **Remettre en question sa propre décision face à de nouvelles données.** SDXL-Turbo avait été retenu comme modèle de production après une comparaison visuelle jugeant sa qualité supérieure à SD-Turbo. Mais ce choix n'avait jamais été confronté à des chiffres : SDXL-Turbo saturait toute la VRAM disponible (12/12 Go) pour un FPS à peine meilleur que le pipeline de secours. Un simple test A/B direct dans StreamDiffusionTD a montré que SD-Turbo suffisait largement pour le cas d'usage réel (des motifs de feuilles sur une zone de mouvement déjà bien définie), avec un gain de vitesse de ~6x (14,8 FPS contre ~2,1-2,5) et une marge de VRAM confortable. La première décision n'était pas mauvaise en soi, elle manquait juste de données de comparaison directe.
+
+**Mesurer la forme du mouvement plutôt que le signal brut.** L'énergie qui fait éclore les fleurs était d'abord la moyenne du masque de mouvement. À l'école, ça marchait. Dans une pièce plus sombre, la webcam monte son gain et le masque se couvre de bruit coloré : sa moyenne restait la même qu'on danse ou non, et la plante ne dépassait jamais le stade des feuilles. Plutôt que de recalibrer à chaque lieu, la mesure a été déplacée sur les blobs organiques déjà calculés pour la génération : le flou efface le bruit en grains fins, le seuil ne garde que les vraies zones de mouvement (scène vide ~0,003 contre ~0,11 en mouvement). Conséquence assumée : l'énergie mesure la surface parcourue plutôt que la vitesse, donc plus il y a de monde, plus ça fleurit.
 
 D'autres décisions du même genre sont documentées au fil du projet dans [ROADMAP.md](ROADMAP.md) et [tasks/lessons.md](../tasks/lessons.md).
 
@@ -84,13 +89,17 @@ Installation de StreamDiffusionTD, une série de correctifs de dépendances docu
 
 Ce projet est suivi avec [Claude Code](https://claude.com/claude-code) comme assistant de développement, avec une discipline précise : un [`CLAUDE.md`](.claude/CLAUDE.md) qui pointe vers un contexte de projet tenu à jour, et un historique de commits qui explique le *pourquoi* des décisions techniques plutôt qu'un simple journal de fichiers modifiés.
 
-Trois exemples concrets tirés de l'historique réel :
+Quelques exemples concrets tirés de l'historique réel :
 
 1. **Diagnostic d'un pipeline qui tourne mais ne produit rien.** StreamDiffusionTD affichait un flux actif (FPS mesuré, aucune erreur visible) mais la sortie restait noire dans TouchDesigner. En remontant la chaîne interne du composant nœud par nœud jusqu'au DAT responsable du transfert mémoire partagée, l'erreur exacte (`td.tdError: The first argument must be a NumPy array`) a été localisée à la ligne précise du callback fautif, plutôt que de conclure hâtivement à un problème de configuration général.
 
 2. **Distinguer un vrai bug d'un faux positif auto-infligé.** Une commande de diagnostic censée lister les processus Python actifs semblait révéler une boucle de relance infinie (nouveaux PID à chaque vérification). Le vrai coupable : la commande de recherche elle-même contenait le texte recherché dans sa propre ligne de commande, et se détectait donc elle-même. Corrigé en filtrant explicitement par nom de processus (`python.exe`) plutôt que par simple correspondance de texte.
 
 3. **Remonter à la cause plutôt que traiter le symptôme.** Un moteur TensorRT refusait de se charger avec `Invalid Engine`. Plutôt que de relancer la compilation en espérant que ça passe, le dossier du moteur a été inspecté directement : un build précédent, interrompu en plein milieu par une coupure de session, avait laissé un fichier `.engine` partiel sur le disque, jamais revérifié par l'outil au lancement suivant. Suppression ciblée du dossier concerné pour forcer une reconstruction propre.
+
+4. **Une erreur qui ment sur sa cause.** Après un passage de 1024×832 à 512×512, le stream échouait en huit secondes sur ce même `Invalid Engine`, alors qu'aucun moteur n'avait encore été construit. En relançant le serveur hors de TouchDesigner pour lire le journal complet, puis en inspectant les dimensions des entrées du fichier ONNX, la vraie cause est apparue : avec la cohérence temporelle V2V, la taille des caches d'attention est figée à la résolution d'export, et l'outil réutilisait l'ONNX de l'ancienne résolution parce que le nom du dossier ne la contient pas.
+
+5. **« Ce n'est pas un tableau NumPy » à propos d'un tableau NumPy.** Sur le laptop, les scripts de transfert d'images rejetaient même un simple `numpy.zeros(...)`. En comparant les versions installées, le Python interne de TouchDesigner (compilé pour NumPy 2) s'est révélé rétrogradé en NumPy 1.26 par l'installation d'un outil abandonné une semaine plus tôt. Réinstaller la version d'origine a suffi.
 
 ## Licence
 

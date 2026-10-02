@@ -50,6 +50,28 @@ SDXL-Turbo a d'abord été testé pour StreamDiffusionTD (qualité visuelle jug�
 - Sortie projecteur via TouchDesigner (Window COMP, écran étendu)
 - Réglages posés par scripts Python exécutés dans le Textport ([`03_Developpement/touchdesigner/`](03_Developpement/touchdesigner/)), pour reproduire la configuration d'une machine à l'autre
 
+## Référence et inspiration
+
+Au départ, je voulais reproduire le principe d'une installation de Moment Factory : une projection interactive qui réagit à la présence du public. En cours de route, je suis tombé sur une vidéo de **The Media Workshop** qui présente leur installation « Market Hall », une projection au sol où de la végétation générée par IA pousse sous les pas des visiteurs ([publication Instagram](https://www.instagram.com/p/DY7ZWd3IOhh/)). Cette vidéo m'a beaucoup inspiré et m'a beaucoup aidé dans mon travail, et elle est devenue la référence de résultat visée par le projet. Mon analyse détaillée, avec des captures commentées et créditées, se trouve dans [04_Documentation/Reference-Video.md](04_Documentation/Reference-Video.md).
+
+**Ce qui vient de The Media Workshop**, à partir des principes présentés dans leur vidéo :
+
+- l'extraction du mouvement par soustraction d'images décalées dans le temps, avec une traînée entretenue par du feedback ;
+- la génération avec StreamDiffusion directement dans TouchDesigner ;
+- la chaîne qui transforme le mouvement en formes organiques avant la génération (flou, seuil, bruit coloré) ;
+- le vocabulaire de leurs prompts (vue du dessus, grappes de fleurs, détails botaniques), dont je me suis servi pour écrire les miens ;
+- l'idée du filtre passe-infrarouge 850 nm sur la caméra pour couper la boucle entre la caméra et la projection (pas encore installé ici).
+
+**Ce que j'ai développé moi-même :**
+
+- **l'énergie qui fait fleurir** : la quantité de mouvement fait passer la végétation des feuilles aux bourgeons puis aux fleurs, par un mélange de trois prompts pondérés en temps réel ;
+- **la révélation lente** : la végétation apparaît progressivement et meurt doucement après le passage, grâce à un masque lissé dans le temps ;
+- le masquage après la génération, qui garantit un mur vide tant que personne ne bouge ;
+- le **pipeline Python de secours** (OpenCV, diffusers et SD-Turbo, relié à TouchDesigner par Spout) ;
+- **tous les diagnostics** documentés dans ce dépôt (installation de StreamDiffusionTD, ControlNet à poids nul, NumPy rétrogradé, ONNX figé à l'ancienne résolution, etc.) ;
+- le **calibrage** : choix du modèle SD-Turbo face à SDXL-Turbo sur mesures, résolution par machine, mesure de l'énergie sur les formes organiques plutôt que sur le masque brut ;
+- les scripts qui posent ces réglages dans TouchDesigner, pour reproduire la configuration d'une machine à l'autre.
+
 ## Stack et choix techniques
 
 - **OpenCV** pour la capture webcam et l'extraction de mouvement : contrôle direct sur l'algorithme de traînée, pas de dépendance à un plugin TouchDesigner tiers pour cette étape critique.

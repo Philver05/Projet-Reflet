@@ -115,6 +115,13 @@ D'autres décisions du même genre sont documentées au fil du projet dans [ROAD
 
 Le projet TouchDesigner se trouve dans [`03_Developpement/touchdesigner/reflet.toe`](03_Developpement/touchdesigner/reflet.toe). Après l'avoir ouvert, il faut pointer les dossiers d'installation de StreamDiffusionTD (onglet Install) vers ceux de la machine, puis lancer dans le Textport, dans cet ordre, `energie_setup.py`, `revele_setup.py` et `organique_setup.py`. Ces scripts posent les derniers réglages, même si le `.toe` versionné est un peu plus ancien.
 
+### Séances de travail sur plusieurs machines
+
+Le projet se travaille sur deux postes (laptop personnel et PC de l'école), synchronisés par ce dépôt GitHub. Deux lanceurs dans [`outils/`](outils/) encadrent chaque séance :
+
+- **`Debut de seance.bat`** récupère la dernière version depuis GitHub, note l'heure de début et ouvre `reflet.toe` dans TouchDesigner.
+- **`Fin de seance.bat`** rappelle de sauvegarder TouchDesigner, calcule la durée de la séance, l'ajoute avec la machine et un résumé dans [`04_Documentation/suivi-heures.csv`](04_Documentation/suivi-heures.csv), puis committe et pousse.
+
 Voir [SETUP.md](SETUP.md) pour le pipeline diffusers (solution de secours), et [03_Developpement/GUIDE-Installation-StreamDiffusionTD-PC-Ecole.md](03_Developpement/GUIDE-Installation-StreamDiffusionTD-PC-Ecole.md) pour StreamDiffusionTD (pipeline de production), avec un script d'installation semi-automatisé qui détecte la VRAM disponible et choisit la bonne configuration.
 
 ## Captures

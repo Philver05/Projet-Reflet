@@ -2,3 +2,7 @@ __pycache__/
 *.pyc
 .DS_Store
 Thumbs.db
+
+# Fichiers locaux de séance et sauvegardes automatiques de TouchDesigner
+.seance_debut
+03_Developpement/touchdesigner/Backup/

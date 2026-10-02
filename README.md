@@ -69,7 +69,7 @@ SDXL-Turbo a d'abord été testé pour StreamDiffusionTD (qualité visuelle jug�
 
 ## Référence et inspiration
 
-Au départ, je voulais reproduire le principe d'une installation de Moment Factory : une projection interactive qui réagit à la présence du public. En cours de route, je suis tombé sur une vidéo de **The Media Workshop** qui présente leur installation « Market Hall », une projection au sol où de la végétation générée par IA pousse sous les pas des visiteurs ([publication Instagram](https://www.instagram.com/p/DY7ZWd3IOhh/)). Cette vidéo m'a beaucoup inspiré et m'a beaucoup aidé dans mon travail, et elle est devenue la référence de résultat visée par le projet. Mon analyse détaillée, avec des captures commentées et créditées, se trouve dans [04_Documentation/Reference-Video.md](04_Documentation/Reference-Video.md).
+Au départ, je voulais reproduire le principe de [La Serre des mondes](https://momentfactory.com/fr/products/la-serre-des-mondes-au-futuroscope), une installation de Moment Factory au Futuroscope : une expérience immersive qui réagit à la présence du public. En cours de route, je suis tombé sur une vidéo de **The Media Workshop** qui présente leur installation « Market Hall », une projection au sol où de la végétation générée par IA pousse sous les pas des visiteurs ([publication Instagram](https://www.instagram.com/p/DY7ZWd3IOhh/)). Cette vidéo m'a beaucoup inspiré et m'a beaucoup aidé dans mon travail, et elle est devenue la référence de résultat visée par le projet. Mon analyse détaillée, avec des captures commentées et créditées, se trouve dans [04_Documentation/Reference-Video.md](04_Documentation/Reference-Video.md).
 
 **Ce qui vient de The Media Workshop**, à partir des principes présentés dans leur vidéo :
 

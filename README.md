@@ -7,6 +7,11 @@
 ![Status](https://img.shields.io/badge/status-en%20d%C3%A9veloppement-yellow)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
+<p align="center">
+  <img src="04_Documentation/rendu/reflet-test-mur.gif" width="360" alt="Test au mur : une tige fleurie générée par IA pousse là où la personne bouge">
+  <br><em>Test en projection murale (avant le passage au sol) : la végétation pousse là où la personne bouge, puis s'efface lentement.</em>
+</p>
+
 TP de spécialisation multimédia, Cégep de Matane, dû décembre 2026. Une installation de projection interactive : là où une personne marche, des feuilles et des fleurs poussent sous ses pas, générées image par image par un modèle de diffusion, à partir de la trace laissée par son mouvement.
 
 ## Intention

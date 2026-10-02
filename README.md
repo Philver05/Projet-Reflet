@@ -11,20 +11,27 @@ TP de spécialisation multimédia, Cégep de Matane, dû décembre 2026. Une ins
 
 ## Pipeline
 
+Pipeline de production, entièrement dans TouchDesigner :
+
 ```
 Webcam
   │
   ▼
-Extraction de mouvement (OpenCV, diff d'images + traînée avec feedback)
+Extraction du mouvement : soustraction d'images décalées + traînée (feedback)   → MotionMask
   │
   ▼
-Génération IA (modèle de diffusion, prompts de saison)
+Formes organiques : flou, seuil, bruit coloré                                     → org_entree
+  │                                        │
+  │                                        └─► Énergie (surface en mouvement, lissée)
+  │                                              │
+  ▼                                              ▼
+StreamDiffusionTD (SD-Turbo, TensorRT) ◄── poids de 3 prompts : feuilles / bourgeons / fleurs
   │
   ▼
-TouchDesigner (composition, sortie)
+Masquage : × masque de révélation (flou + lissage dans le temps)                  → comp2
   │
   ▼
-Projecteur
+Window COMP → Projecteur
 ```
 
 Deux pipelines de génération coexistent dans ce projet :
@@ -92,9 +99,11 @@ Au départ, je voulais reproduire le principe d'une installation de Moment Facto
 
 **Mesurer la forme du mouvement plutôt que le signal brut.** L'énergie qui fait éclore les fleurs était d'abord la moyenne du masque de mouvement. À l'école, ça marchait. Dans une pièce plus sombre, la webcam monte son gain et le masque se couvre de bruit coloré : sa moyenne restait la même qu'on danse ou non, et la plante ne dépassait jamais le stade des feuilles. Plutôt que de recalibrer à chaque lieu, la mesure a été déplacée sur les blobs organiques déjà calculés pour la génération : le flou efface le bruit en grains fins, le seuil ne garde que les vraies zones de mouvement (scène vide ~0,003 contre ~0,11 en mouvement). Conséquence assumée : l'énergie mesure la surface parcourue plutôt que la vitesse, donc plus il y a de monde, plus ça fleurit.
 
-D'autres décisions du même genre sont documentées au fil du projet dans [ROADMAP.md](ROADMAP.md) et [tasks/lessons.md](../tasks/lessons.md).
+D'autres décisions du même genre sont documentées au fil du projet dans [ROADMAP.md](ROADMAP.md) et [04_Documentation/Lecons-apprises.md](04_Documentation/Lecons-apprises.md).
 
 ## Installation
+
+Le projet TouchDesigner se trouve dans [`03_Developpement/touchdesigner/reflet.toe`](03_Developpement/touchdesigner/reflet.toe). Après l'avoir ouvert, il faut pointer les dossiers d'installation de StreamDiffusionTD (onglet Install) vers ceux de la machine, puis lancer dans le Textport, dans cet ordre, `energie_setup.py`, `revele_setup.py` et `organique_setup.py`. Ces scripts posent les derniers réglages, même si le `.toe` versionné est un peu plus ancien.
 
 Voir [SETUP.md](SETUP.md) pour le pipeline diffusers (solution de secours), et [03_Developpement/GUIDE-Installation-StreamDiffusionTD-PC-Ecole.md](03_Developpement/GUIDE-Installation-StreamDiffusionTD-PC-Ecole.md) pour StreamDiffusionTD (pipeline de production), avec un script d'installation semi-automatisé qui détecte la VRAM disponible et choisit la bonne configuration.
 

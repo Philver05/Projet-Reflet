@@ -112,7 +112,7 @@ TouchDesigner (réception, sortie projecteur)
 
 > Python lit la webcam directement et fait toute l'extraction de mouvement lui-même
 > (pas de réception Spout côté Python — SpoutGL 0.1.1 a un bug de lecture GPU→CPU
-> non résolu, voir `tasks/lessons.md`). TouchDesigner ne fait que recevoir le résultat
+> non résolu, voir `04_Documentation/Lecons-apprises.md`). TouchDesigner ne fait que recevoir le résultat
 > final et l'envoyer au projecteur.
 
 ---

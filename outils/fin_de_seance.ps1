@@ -9,6 +9,13 @@ if (Get-Process -Name 'TouchDesigner*' -ErrorAction SilentlyContinue) {
     Read-Host "Appuie sur Entrée une fois le projet sauvegardé"
 }
 
+$dossierTd = Join-Path $depot '03_Developpement\touchdesigner'
+$dernier = Get-ChildItem $dossierTd -Filter 'reflet*.toe' | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+if ($dernier -and $dernier.Name -ne 'reflet.toe') {
+    Copy-Item $dernier.FullName (Join-Path $dossierTd 'reflet.toe') -Force
+    Get-ChildItem $dossierTd -Filter 'reflet.*.toe' | Remove-Item
+}
+
 $fichierDebut = Join-Path $depot '.seance_debut'
 $fin = Get-Date
 if (Test-Path $fichierDebut) {

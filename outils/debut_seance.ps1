@@ -18,7 +18,8 @@ git log --oneline -5
 Get-Date -Format 'yyyy-MM-dd HH:mm' | Set-Content -Encoding utf8 (Join-Path $depot '.seance_debut')
 Write-Host "`nHeure de début notée : $(Get-Date -Format 'HH:mm')" -ForegroundColor Green
 
-$toe = Join-Path $depot '03_Developpement\touchdesigner\reflet.toe'
+$dossierTd = Join-Path $depot '03_Developpement\touchdesigner'
+$toe = (Get-ChildItem $dossierTd -Filter 'reflet*.toe' | Sort-Object LastWriteTime -Descending | Select-Object -First 1).FullName
 Write-Host "Ouverture de $toe" -ForegroundColor Cyan
 Start-Process $toe
 

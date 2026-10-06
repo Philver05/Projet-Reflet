@@ -60,6 +60,28 @@ def composer(nom, a, b, operation):
     return noeud
 
 
+def mesurer_soustraction():
+    a = constante('pol_test_a', (1, 1, 1, 1))
+    b = constante('pol_test_b', (0.25, 0.25, 0.25, 1))
+    test = composer('pol_test', a, b, 'subtract')
+    test.cook(force=True)
+    valeur = float(test.numpyArray()[0][0][0])
+    for noeud in (test, a, b):
+        noeud.destroy()
+    return valeur
+
+
+# Le sens de la soustraction du Composite TOP est vérifié sur deux couleurs connues plutôt que supposé
+VALEUR_TEST = mesurer_soustraction()
+ENTREE0_MOINS_ENTREE1 = VALEUR_TEST > 0.5
+
+
+def soustraire(nom, a, b):
+    if ENTREE0_MOINS_ENTREE1:
+        return composer(nom, a, b, 'subtract')
+    return composer(nom, b, a, 'subtract')
+
+
 ancien = op('/project1/pol_frais')
 if ancien:
     ancien.destroy()
@@ -97,12 +119,12 @@ contenu_flou = obtenir('pol_contenu_flou', blurTOP)
 contenu_flou.inputConnectors[0].connect(contenu)
 regler(contenu_flou, 'size', FLOU_CONTENU)
 
-attente = composer('pol_base', trace, contenu_flou, 'subtract')
+attente = soustraire('pol_base', trace, contenu_flou)
 avec_graine = composer('pol_avec_graine', attente, graine, 'add')
 points = composer('pol_points', avec_graine, seuil, 'multiply')
 
 # Couleur : or tant que rien n'a poussé, puis la couleur de la fleur qui apparaît dessous
-inverse = composer('pol_inverse', constante('pol_blanc', (1, 1, 1, 1), taille_de=comp), contenu_flou, 'subtract')
+inverse = soustraire('pol_inverse', constante('pol_blanc', (1, 1, 1, 1), taille_de=comp), contenu_flou)
 couleur = constante('pol_couleur', tuple(v * INTENSITE for v in TEINTE) + (1.0,))
 dore = composer('pol_dore', inverse, couleur, 'multiply')
 fleurs = obtenir('pol_fleurs', blurTOP)
@@ -134,6 +156,7 @@ for i, noeud in enumerate(rangee2):
 sortie.nodeX = comp.nodeX + 150
 sortie.nodeY = comp.nodeY
 
+print('Test de soustraction 1 - 0,25 =', round(VALEUR_TEST, 2), '->', 'entrée 0 moins entrée 1' if ENTREE0_MOINS_ENTREE1 else 'entrée 1 moins entrée 0 (entrées inversées)')
 print('Trace :', [e.name for e in trace.inputs], '/ attente :', [e.name for e in attente.inputs])
 print('Couleur du pollen :', [e.name for e in melange.inputs])
 print('Entrées sortie :', [e.name for e in sortie.inputs])

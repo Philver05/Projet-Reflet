@@ -19,9 +19,17 @@ fenetre = op('/project1/window1')
 
 manquants = []
 
+ANCIENS = ('pol_frais', 'pol_declin', 'pol_declin_k', 'pol_base', 'pol_avec_graine', 'pol_points',
+           'pol_inverse', 'pol_blanc', 'pol_couleur', 'pol_dore', 'pol_fleurs_vives', 'pol_fleurs_k',
+           'pol_vers_fleur', 'pol_melange', 'pol_teinte')
+
 
 def obtenir(nom, type_op):
-    return op('/project1/' + nom) or reseau.create(type_op, nom)
+    noeud = op('/project1/' + nom)
+    if noeud is not None and not isinstance(noeud, type_op):
+        noeud.destroy()
+        noeud = None
+    return noeud or reseau.create(type_op, nom)
 
 
 def regler(noeud, nom, valeur=None, expr=None):
@@ -40,51 +48,36 @@ def regler(noeud, nom, valeur=None, expr=None):
             manquants.append(f'{noeud.name}.{nom}={valeur}')
 
 
-def constante(nom, valeurs, taille_de=None):
-    noeud = obtenir(nom, constantTOP)
-    for canal, valeur in zip(('colorr', 'colorg', 'colorb', 'alpha'), valeurs):
-        regler(noeud, canal, valeur)
-    if taille_de is not None:
-        regler(noeud, 'outputresolution', 'custom')
-        regler(noeud, 'resolutionw', expr=f"op('{taille_de.path}').width")
-        regler(noeud, 'resolutionh', expr=f"op('{taille_de.path}').height")
-    return noeud
+def moyenne(nom):
+    noeud = op('/project1/' + nom)
+    if noeud is None:
+        return None
+    image = noeud.numpyArray()
+    return f'{nom} {image[..., 0].mean():.2f}/{image[..., 3].mean():.2f}'
 
 
-def composer(nom, a, b, operation):
-    noeud = obtenir(nom, compositeTOP)
-    noeud.inputConnectors[0].connect(a)
-    if b is not None:
-        noeud.inputConnectors[1].connect(b)
-    regler(noeud, 'operand', operation)
-    return noeud
+def shader(nom, entrees, definitions, corps):
+    code = obtenir(nom + '_code', textDAT)
+    entete = '\n'.join(f'#define {cle} {valeur}' for cle, valeur in definitions.items())
+    code.text = entete + '\n' + corps
+    noeud = obtenir(nom, glslTOP)
+    regler(noeud, 'pixeldat', code.path)
+    for i, entree in enumerate(entrees):
+        noeud.inputConnectors[i].connect(entree)
+    return noeud, code
 
 
-def mesurer_soustraction():
-    a = constante('pol_test_a', (1, 1, 1, 1))
-    b = constante('pol_test_b', (0.25, 0.25, 0.25, 1))
-    test = composer('pol_test', a, b, 'subtract')
-    test.cook(force=True)
-    valeur = float(test.numpyArray()[0][0][0])
-    for noeud in (test, a, b):
-        noeud.destroy()
-    return valeur
+# Mesure de l'ancien réseau (rouge/alpha moyens) avant de le retirer, pour savoir quelle étape débordait
+avant = [m for m in map(moyenne, ('pol_seuil', 'pol_trace', 'pol_contenu_flou', 'pol_base', 'pol_avec_graine', 'pol_points')) if m]
+for nom in ANCIENS:
+    ancien = op('/project1/' + nom)
+    if ancien:
+        ancien.destroy()
 
-
-# Le sens de la soustraction du Composite TOP est vérifié sur deux couleurs connues plutôt que supposé
-VALEUR_TEST = mesurer_soustraction()
-ENTREE0_MOINS_ENTREE1 = VALEUR_TEST > 0.5
-
-
-def soustraire(nom, a, b):
-    if ENTREE0_MOINS_ENTREE1:
-        return composer(nom, a, b, 'subtract')
-    return composer(nom, b, a, 'subtract')
-
-
-ancien = op('/project1/pol_frais')
-if ancien:
-    ancien.destroy()
+if graine is None:
+    graine = obtenir('pol_sans_graine', constantTOP)
+    for canal, valeur in zip(('colorr', 'colorg', 'colorb', 'alpha'), (0, 0, 0, 1)):
+        regler(graine, canal, valeur)
 
 scintille = obtenir('pol_scintille', noiseTOP)
 regler(scintille, 'outputresolution', 'custom')
@@ -99,16 +92,6 @@ seuil.inputConnectors[0].connect(scintille)
 regler(seuil, 'inlow', SEUIL_BAS)
 regler(seuil, 'inhigh', SEUIL_HAUT)
 
-# Trace courte : le maximum la fait apparaître dès la première image, le déclin l'éteint en ~2 s (16 bits, sinon résidu figé)
-retour = obtenir('pol_retour', feedbackTOP)
-retour.inputConnectors[0].connect(source)
-declin = composer('pol_declin', retour, constante('pol_declin_k', (DECLIN, DECLIN, DECLIN, 1.0)), 'multiply')
-trace = composer('pol_trace', source, declin, 'maximum')
-regler(retour, 'top', 'pol_trace')
-for noeud in (retour, declin, trace):
-    regler(noeud, 'format', 'rgba16float')
-
-# Là où une fleur est réellement dessinée, le pollen s'efface à la même vitesse : un fondu enchaîné, pas un minuteur
 lumiere = obtenir('pol_lumiere', monochromeTOP)
 lumiere.inputConnectors[0].connect(comp)
 contenu = obtenir('pol_contenu', levelTOP)
@@ -119,34 +102,61 @@ contenu_flou = obtenir('pol_contenu_flou', blurTOP)
 contenu_flou.inputConnectors[0].connect(contenu)
 regler(contenu_flou, 'size', FLOU_CONTENU)
 
-attente = soustraire('pol_base', trace, contenu_flou)
-avec_graine = composer('pol_avec_graine', attente, graine, 'add')
-points = composer('pol_points', avec_graine, seuil, 'multiply')
-
-# Couleur : or tant que rien n'a poussé, puis la couleur de la fleur qui apparaît dessous
-inverse = soustraire('pol_inverse', constante('pol_blanc', (1, 1, 1, 1), taille_de=comp), contenu_flou)
-couleur = constante('pol_couleur', tuple(v * INTENSITE for v in TEINTE) + (1.0,))
-dore = composer('pol_dore', inverse, couleur, 'multiply')
 fleurs = obtenir('pol_fleurs', blurTOP)
 fleurs.inputConnectors[0].connect(comp)
 regler(fleurs, 'size', 8)
-k = ECLAT_FLEURS * INTENSITE
-fleurs_vives = composer('pol_fleurs_vives', fleurs, constante('pol_fleurs_k', (k, k, k, 1.0)), 'multiply')
-vers_fleur = composer('pol_vers_fleur', fleurs_vives, contenu_flou, 'multiply')
-melange = composer('pol_melange', dore, vers_fleur, 'add')
 
-teinte = composer('pol_teinte', points, melange, 'multiply')
+# Les calculs du pollen passent par des shaders : chaque canal est lu explicitement et l'alpha forcé à 1,
+# au lieu de dépendre de la façon dont le Composite TOP traite la transparence
+retour = obtenir('pol_retour', feedbackTOP)
+retour.inputConnectors[0].connect(source)
+trace, code_trace = shader('pol_trace', (source, retour), {'DECLIN': float(DECLIN)}, '''out vec4 fragColor;
+void main()
+{
+    float mouvement = texture(sTD2DInputs[0], vUV.st).r;
+    float memoire = texture(sTD2DInputs[1], vUV.st).r * DECLIN;
+    fragColor = TDOutputSwizzle(vec4(vec3(max(mouvement, memoire)), 1.0));
+}
+''')
+regler(retour, 'top', trace.name)
+for noeud in (retour, trace):
+    regler(noeud, 'format', 'rgba16float')
+
+or_pollen = 'vec3({}, {}, {})'.format(*(float(v) for v in TEINTE))
+pollen, code_pollen = shader('pol_pollen', (trace, contenu_flou, graine, seuil, fleurs),
+                             {'OR': or_pollen, 'INTENSITE': float(INTENSITE), 'ECLAT_FLEURS': float(ECLAT_FLEURS)},
+                             '''out vec4 fragColor;
+void main()
+{
+    vec2 uv = vUV.st;
+    float trace = texture(sTD2DInputs[0], uv).r;
+    float fleuri = clamp(texture(sTD2DInputs[1], uv).r, 0.0, 1.0);
+    float graine = texture(sTD2DInputs[2], uv).r;
+    float grain = clamp(texture(sTD2DInputs[3], uv).r, 0.0, 1.0);
+    vec3 fleur = texture(sTD2DInputs[4], uv).rgb;
+    float attente = clamp(max(trace - fleuri, 0.0) + graine, 0.0, 1.0);
+    vec3 couleur = mix(OR, fleur * ECLAT_FLEURS, fleuri) * INTENSITE;
+    fragColor = TDOutputSwizzle(vec4(couleur * attente * grain, 1.0));
+}
+''')
 
 lueur = obtenir('pol_lueur', blurTOP)
-lueur.inputConnectors[0].connect(teinte)
+lueur.inputConnectors[0].connect(pollen)
 regler(lueur, 'size', LUEUR)
-eclat = composer('pol_eclat', teinte, lueur, 'add')
 
-sortie = composer('sortie', comp, eclat, 'add')
+eclat = obtenir('pol_eclat', compositeTOP)
+eclat.inputConnectors[0].connect(pollen)
+eclat.inputConnectors[1].connect(lueur)
+regler(eclat, 'operand', 'add')
+
+sortie = obtenir('sortie', compositeTOP)
+sortie.inputConnectors[0].connect(comp)
+sortie.inputConnectors[1].connect(eclat)
+regler(sortie, 'operand', 'add')
 regler(fenetre, 'winop', 'sortie')
 
-rangee1 = (scintille, seuil, retour, declin, trace, attente, avec_graine, points, teinte, lueur, eclat)
-rangee2 = (lumiere, contenu, contenu_flou, inverse, dore, fleurs, fleurs_vives, vers_fleur, melange)
+rangee1 = (scintille, seuil, retour, trace, pollen, lueur, eclat)
+rangee2 = (lumiere, contenu, contenu_flou, fleurs, code_trace, code_pollen)
 for i, noeud in enumerate(rangee1):
     noeud.nodeX = comp.nodeX + 150 * i
     noeud.nodeY = comp.nodeY - 250
@@ -156,8 +166,11 @@ for i, noeud in enumerate(rangee2):
 sortie.nodeX = comp.nodeX + 150
 sortie.nodeY = comp.nodeY
 
-print('Test de soustraction 1 - 0,25 =', round(VALEUR_TEST, 2), '->', 'entrée 0 moins entrée 1' if ENTREE0_MOINS_ENTREE1 else 'entrée 1 moins entrée 0 (entrées inversées)')
-print('Trace :', [e.name for e in trace.inputs], '/ attente :', [e.name for e in attente.inputs])
-print('Couleur du pollen :', [e.name for e in melange.inputs])
+for noeud in (trace, pollen):
+    noeud.cook(force=True)
+    print('Shader', noeud.name, ':', noeud.errors() or noeud.warnings() or 'compilé sans erreur')
+print('Ancien réseau (rouge/alpha moyens) :', ', '.join(avant) or 'absent')
+print('Nouveau réseau (rouge/alpha moyens) :', moyenne('pol_seuil'), ',', moyenne('pol_trace'), ',', moyenne('pol_pollen'))
+print('Entrées pol_pollen :', [e.name for e in pollen.inputs])
 print('Entrées sortie :', [e.name for e in sortie.inputs])
 print('Paramètres introuvables :', manquants or 'aucun')

@@ -115,12 +115,20 @@ D'autres décisions du même genre sont documentées au fil du projet dans [ROAD
 
 Le projet TouchDesigner se trouve dans [`03_Developpement/touchdesigner/reflet.toe`](03_Developpement/touchdesigner/reflet.toe). Après l'avoir ouvert, il faut pointer les dossiers d'installation de StreamDiffusionTD (onglet Install) vers ceux de la machine, puis lancer dans le Textport, dans cet ordre, `energie_setup.py`, `revele_setup.py` et `organique_setup.py`. Ces scripts posent les derniers réglages, même si le `.toe` versionné est un peu plus ancien.
 
+### Installer le projet sur une nouvelle machine
+
+1. Cloner le dépôt : `git clone https://github.com/Philver05/Projet-Reflet.git`, puis régler l'identité Git du dossier (`git config user.name` et `user.email`, sans l'option `--global` sur un poste partagé).
+2. Installer StreamDiffusionTD avec son installeur intégré, en suivant [le guide d'installation](03_Developpement/GUIDE-Installation-StreamDiffusionTD-PC-Ecole.md).
+3. Lancer `outils\Debut de seance.bat` pour ouvrir `reflet.toe`, sans cliquer sur Start Stream tout de suite.
+4. Sur cette machine, remettre dans l'onglet Install de StreamDiffusionTD les quatre dossiers d'installation, choisir la résolution adaptée à la mémoire de la carte graphique (512×512 pour 6 Go, 1024×832 possible avec 12 Go), puis sélectionner la bonne webcam dans le node `camera_1` : ces réglages voyagent avec le fichier `.toe` mais dépendent de la machine.
+5. Relancer dans le Textport les trois scripts du dossier `touchdesigner/`, puis démarrer le stream.
+
 ### Séances de travail sur plusieurs machines
 
 Le projet se travaille sur deux postes (laptop personnel et PC de l'école), synchronisés par ce dépôt GitHub. Deux lanceurs dans [`outils/`](outils/) encadrent chaque séance :
 
 - **`Debut de seance.bat`** récupère la dernière version depuis GitHub, note l'heure de début et ouvre `reflet.toe` dans TouchDesigner.
-- **`Fin de seance.bat`** rappelle de sauvegarder TouchDesigner, calcule la durée de la séance, l'ajoute avec la machine et un résumé dans [`04_Documentation/suivi-heures.csv`](04_Documentation/suivi-heures.csv), puis committe et pousse.
+- **`Fin de seance.bat`** rappelle de sauvegarder TouchDesigner, calcule la durée de la séance, l'ajoute avec la machine et un résumé dans [`04_Documentation/suivi-heures.csv`](04_Documentation/suivi-heures.csv), puis committe, réunit l'historique avec celui de GitHub (`git pull --rebase`) et pousse.
 
 Voir [SETUP.md](SETUP.md) pour le pipeline diffusers (solution de secours), et [03_Developpement/GUIDE-Installation-StreamDiffusionTD-PC-Ecole.md](03_Developpement/GUIDE-Installation-StreamDiffusionTD-PC-Ecole.md) pour StreamDiffusionTD (pipeline de production), avec un script d'installation semi-automatisé qui détecte la VRAM disponible et choisit la bonne configuration.
 

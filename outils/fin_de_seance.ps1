@@ -39,6 +39,7 @@ Remove-Item $fichierDebut -ErrorAction SilentlyContinue
 
 git add -A
 git commit -m "Séance du $($debut.ToString('yyyy-MM-dd')) ($machine, $heures h) : $resume"
+git pull --rebase
 git push
 if ($LASTEXITCODE -ne 0) {
     Write-Host "L'envoi vers GitHub a échoué. Le travail est sauvegardé localement, relance ce script plus tard." -ForegroundColor Red

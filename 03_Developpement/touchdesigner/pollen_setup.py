@@ -56,14 +56,24 @@ def moyenne(nom):
     return f'{nom} {image[..., 0].mean():.2f}/{image[..., 3].mean():.2f}'
 
 
+def brancher(noeud, entrees):
+    for connecteur in noeud.inputConnectors:
+        connecteur.disconnect()
+    # Un GLSL TOP n'ajoute pas tout de suite ses connecteurs d'entrée : au-delà, on branche depuis la sortie, qui prend la prochaine entrée libre
+    for i, entree in enumerate(entrees):
+        if i < len(noeud.inputConnectors):
+            noeud.inputConnectors[i].connect(entree)
+        else:
+            entree.outputConnectors[0].connect(noeud)
+
+
 def shader(nom, entrees, definitions, corps):
     code = obtenir(nom + '_code', textDAT)
     entete = '\n'.join(f'#define {cle} {valeur}' for cle, valeur in definitions.items())
     code.text = entete + '\n' + corps
     noeud = obtenir(nom, glslTOP)
     regler(noeud, 'pixeldat', code.path)
-    for i, entree in enumerate(entrees):
-        noeud.inputConnectors[i].connect(entree)
+    brancher(noeud, entrees)
     return noeud, code
 
 
@@ -172,5 +182,8 @@ for noeud in (trace, pollen):
 print('Ancien réseau (rouge/alpha moyens) :', ', '.join(avant) or 'absent')
 print('Nouveau réseau (rouge/alpha moyens) :', moyenne('pol_seuil'), ',', moyenne('pol_trace'), ',', moyenne('pol_pollen'))
 print('Entrées pol_pollen :', [e.name for e in pollen.inputs])
+ordre_correct = [e.name for e in trace.inputs] == [source.name, retour.name] and \
+    [e.name for e in pollen.inputs] == [n.name for n in (trace, contenu_flou, graine, seuil, fleurs)]
+print('Ordre des entrées des shaders :', 'correct' if ordre_correct else 'INCORRECT')
 print('Entrées sortie :', [e.name for e in sortie.inputs])
 print('Paramètres introuvables :', manquants or 'aucun')

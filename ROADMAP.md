@@ -1,6 +1,6 @@
 # Projet Reflet — Suivi d'avancement
 
-Mis à jour automatiquement à chaque étape complétée. Référence visuelle cible : [Reference-Video.md](04_Documentation/Reference-Video.md) (installation Market Hall, The Media Workshop).
+Mis à jour automatiquement à chaque étape complétée. Le plan de la suite, avec le calendrier jusqu'à la remise, est dans [PLAN.md](PLAN.md). Référence visuelle cible : [Reference-Video.md](04_Documentation/Reference-Video.md) (installation Market Hall, The Media Workshop).
 
 ---
 

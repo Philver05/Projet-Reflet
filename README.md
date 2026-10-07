@@ -15,6 +15,8 @@
 
 TP de spécialisation multimédia, Cégep de Matane, dû décembre 2026. Une installation de projection interactive : là où une personne marche, des feuilles et des fleurs poussent sous ses pas, générées image par image par un modèle de diffusion, à partir de la trace laissée par son mouvement.
 
+La suite du projet, lot par lot et semaine par semaine jusqu'à la remise, est décrite dans [PLAN.md](PLAN.md).
+
 ## Intention
 
 Un miroir renvoie notre image. Reflet renvoie notre façon de bouger. Le sol reste vide tant que personne ne bouge. Une marche calme laisse une traînée de feuilles, une danse fait bourgeonner puis éclore des fleurs, et tout fane lentement quand on s'arrête. Le visiteur découvre que sa présence laisse une trace vivante, mais éphémère. Texte complet : [01_Concept/Intention.md](01_Concept/Intention.md).

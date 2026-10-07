@@ -6,3 +6,4 @@ Thumbs.db
 # Fichiers locaux de séance et sauvegardes automatiques de TouchDesigner
 .seance_debut
 03_Developpement/touchdesigner/Backup/
+03_Developpement/touchdesigner/reflet.*.toe

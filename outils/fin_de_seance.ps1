@@ -13,7 +13,11 @@ $dossierTd = Join-Path $depot '03_Developpement\touchdesigner'
 $dernier = Get-ChildItem $dossierTd -Filter 'reflet*.toe' | Sort-Object LastWriteTime -Descending | Select-Object -First 1
 if ($dernier -and $dernier.Name -ne 'reflet.toe') {
     Copy-Item $dernier.FullName (Join-Path $dossierTd 'reflet.toe') -Force
-    Get-ChildItem $dossierTd -Filter 'reflet.*.toe' | Remove-Item
+    Get-ChildItem $dossierTd -Filter 'reflet*.toe' | Where-Object { $_.Name -match '^reflet\.\d+\.toe$' } | Remove-Item -Force
+}
+$restants = Get-ChildItem $dossierTd -Filter 'reflet*.toe' | Where-Object { $_.Name -match '^reflet\.\d+\.toe$' }
+if ($restants) {
+    Write-Host "Sauvegardes numérotées restées sur ce PC (ignorées par Git, donc pas envoyées) : $($restants.Name -join ', ')" -ForegroundColor Yellow
 }
 
 $fichierDebut = Join-Path $depot '.seance_debut'

@@ -1,27 +1,30 @@
+import numpy as np
+
 GRAIN = 0.012
 VITESSE = 3.0
-SEUIL_BAS = 0.75
-SEUIL_HAUT = 0.85
+DENSITE = 0.04
 TEINTE = (1.0, 0.85, 0.45)
-INTENSITE = 0.7
-LUEUR = 3
+INTENSITE = 0.45
+LUEUR = 2
 DECLIN = 0.96
-CONTENU_BAS = 0.05
-CONTENU_HAUT = 0.3
-FLOU_CONTENU = 6
+DISPARITION = 0.5
 ECLAT_FLEURS = 1.6
 
 reseau = op('/project1')
 source = op('/project1/inv_forme') or op('/project1/org_forme')
 graine = op('/project1/inv_graine_ponderee')
+revele = op('/project1/revele')
 comp = op('/project1/comp2')
 fenetre = op('/project1/window1')
+
+if revele is None:
+    raise RuntimeError('revele introuvable : lancer revele_setup.py avant pollen_setup.py')
 
 manquants = []
 
 ANCIENS = ('pol_frais', 'pol_declin', 'pol_declin_k', 'pol_base', 'pol_avec_graine', 'pol_points',
            'pol_inverse', 'pol_blanc', 'pol_couleur', 'pol_dore', 'pol_fleurs_vives', 'pol_fleurs_k',
-           'pol_vers_fleur', 'pol_melange', 'pol_teinte')
+           'pol_vers_fleur', 'pol_melange', 'pol_teinte', 'pol_lumiere', 'pol_contenu', 'pol_contenu_flou')
 
 
 def obtenir(nom, type_op):
@@ -53,7 +56,7 @@ def moyenne(nom):
     if noeud is None:
         return None
     image = noeud.numpyArray()
-    return f'{nom} {image[..., 0].mean():.2f}/{image[..., 3].mean():.2f}'
+    return f'{nom} {image[..., 0].mean():.3f}'
 
 
 def brancher(noeud, entrees):
@@ -77,8 +80,6 @@ def shader(nom, entrees, definitions, corps):
     return noeud, code
 
 
-# Mesure de l'ancien réseau (rouge/alpha moyens) avant de le retirer, pour savoir quelle étape débordait
-avant = [m for m in map(moyenne, ('pol_seuil', 'pol_trace', 'pol_contenu_flou', 'pol_base', 'pol_avec_graine', 'pol_points')) if m]
 for nom in ANCIENS:
     ancien = op('/project1/' + nom)
     if ancien:
@@ -97,27 +98,19 @@ regler(scintille, 'mono', True)
 regler(scintille, 'period', GRAIN)
 regler(scintille, 'tz', expr=f"absTime.seconds * {VITESSE}")
 
+# Le seuil est calé sur la distribution réelle du bruit : seuls les DENSITE % de pixels les plus clairs deviennent des grains
+scintille.cook(force=True)
+SEUIL_BAS = float(np.quantile(scintille.numpyArray()[..., 0], 1.0 - DENSITE))
+SEUIL_HAUT = min(SEUIL_BAS + 0.05, 1.0)
 seuil = obtenir('pol_seuil', levelTOP)
 seuil.inputConnectors[0].connect(scintille)
 regler(seuil, 'inlow', SEUIL_BAS)
 regler(seuil, 'inhigh', SEUIL_HAUT)
 
-lumiere = obtenir('pol_lumiere', monochromeTOP)
-lumiere.inputConnectors[0].connect(comp)
-contenu = obtenir('pol_contenu', levelTOP)
-contenu.inputConnectors[0].connect(lumiere)
-regler(contenu, 'inlow', CONTENU_BAS)
-regler(contenu, 'inhigh', CONTENU_HAUT)
-contenu_flou = obtenir('pol_contenu_flou', blurTOP)
-contenu_flou.inputConnectors[0].connect(contenu)
-regler(contenu_flou, 'size', FLOU_CONTENU)
-
 fleurs = obtenir('pol_fleurs', blurTOP)
 fleurs.inputConnectors[0].connect(comp)
 regler(fleurs, 'size', 8)
 
-# Les calculs du pollen passent par des shaders : chaque canal est lu explicitement et l'alpha forcé à 1,
-# au lieu de dépendre de la façon dont le Composite TOP traite la transparence
 retour = obtenir('pol_retour', feedbackTOP)
 retour.inputConnectors[0].connect(source)
 trace, code_trace = shader('pol_trace', (source, retour), {'DECLIN': float(DECLIN)}, '''out vec4 fragColor;
@@ -132,20 +125,24 @@ regler(retour, 'top', trace.name)
 for noeud in (retour, trace):
     regler(noeud, 'format', 'rgba16float')
 
+# Le pollen passe le relais au masque revele : il brille là où le mouvement est neuf, puis s'éteint
+# à mesure que la plante se dévoile, y compris dans les creux sombres entre les fleurs
 or_pollen = 'vec3({}, {}, {})'.format(*(float(v) for v in TEINTE))
-pollen, code_pollen = shader('pol_pollen', (trace, contenu_flou, graine, seuil, fleurs),
-                             {'OR': or_pollen, 'INTENSITE': float(INTENSITE), 'ECLAT_FLEURS': float(ECLAT_FLEURS)},
+pollen, code_pollen = shader('pol_pollen', (trace, revele, graine, seuil, fleurs),
+                             {'OR': or_pollen, 'INTENSITE': float(INTENSITE), 'ECLAT_FLEURS': float(ECLAT_FLEURS),
+                              'DISPARITION': float(DISPARITION)},
                              '''out vec4 fragColor;
 void main()
 {
     vec2 uv = vUV.st;
     float trace = texture(sTD2DInputs[0], uv).r;
-    float fleuri = clamp(texture(sTD2DInputs[1], uv).r, 0.0, 1.0);
+    float revele = clamp(texture(sTD2DInputs[1], uv).r, 0.0, 1.0);
     float graine = texture(sTD2DInputs[2], uv).r;
     float grain = clamp(texture(sTD2DInputs[3], uv).r, 0.0, 1.0);
     vec3 fleur = texture(sTD2DInputs[4], uv).rgb;
-    float attente = clamp(max(trace - fleuri, 0.0) + graine, 0.0, 1.0);
-    vec3 couleur = mix(OR, fleur * ECLAT_FLEURS, fleuri) * INTENSITE;
+    float relais = smoothstep(0.0, DISPARITION, revele);
+    float attente = clamp(trace * (1.0 - relais) + graine, 0.0, 1.0);
+    vec3 couleur = mix(OR, fleur * ECLAT_FLEURS, relais) * INTENSITE;
     fragColor = TDOutputSwizzle(vec4(couleur * attente * grain, 1.0));
 }
 ''')
@@ -166,7 +163,7 @@ regler(sortie, 'operand', 'add')
 regler(fenetre, 'winop', 'sortie')
 
 rangee1 = (scintille, seuil, retour, trace, pollen, lueur, eclat)
-rangee2 = (lumiere, contenu, contenu_flou, fleurs, code_trace, code_pollen)
+rangee2 = (fleurs, code_trace, code_pollen)
 for i, noeud in enumerate(rangee1):
     noeud.nodeX = comp.nodeX + 150 * i
     noeud.nodeY = comp.nodeY - 250
@@ -179,11 +176,12 @@ sortie.nodeY = comp.nodeY
 for noeud in (trace, pollen):
     noeud.cook(force=True)
     print('Shader', noeud.name, ':', noeud.errors() or noeud.warnings() or 'compilé sans erreur')
-print('Ancien réseau (rouge/alpha moyens) :', ', '.join(avant) or 'absent')
-print('Nouveau réseau (rouge/alpha moyens) :', moyenne('pol_seuil'), ',', moyenne('pol_trace'), ',', moyenne('pol_pollen'))
-print('Entrées pol_pollen :', [e.name for e in pollen.inputs])
+seuil.cook(force=True)
+grains_allumes = float((seuil.numpyArray()[..., 0] > 0.5).mean())
+print(f'Grain : seuil {SEUIL_BAS:.3f}-{SEUIL_HAUT:.3f}, {grains_allumes:.1%} des pixels allumés (cible {DENSITE:.0%})')
+print('Moyennes :', moyenne('pol_trace'), ',', moyenne('revele'), ',', moyenne('pol_pollen'))
 ordre_correct = [e.name for e in trace.inputs] == [source.name, retour.name] and \
-    [e.name for e in pollen.inputs] == [n.name for n in (trace, contenu_flou, graine, seuil, fleurs)]
+    [e.name for e in pollen.inputs] == [n.name for n in (trace, revele, graine, seuil, fleurs)]
 print('Ordre des entrées des shaders :', 'correct' if ordre_correct else 'INCORRECT')
 print('Entrées sortie :', [e.name for e in sortie.inputs])
 print('Paramètres introuvables :', manquants or 'aucun')

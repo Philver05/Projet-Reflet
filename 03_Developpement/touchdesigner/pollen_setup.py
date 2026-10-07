@@ -60,12 +60,12 @@ def moyenne(nom):
 
 
 def brancher(noeud, entrees):
-    # Un GLSL TOP n'ajoute pas tout de suite ses connecteurs d'entrée : au-delà, on branche depuis la sortie, qui prend la prochaine entrée libre
+    # Un GLSL TOP neuf n'expose que 3 connecteurs pendant le script, et brancher depuis la sortie remplace l'entrée 0 :
+    # chaque shader garde donc 3 entrées au plus, et un connecteur absent arrête le script au lieu de mal brancher
     for i, entree in enumerate(entrees):
-        if i < len(noeud.inputConnectors):
-            noeud.inputConnectors[i].connect(entree)
-        else:
-            entree.outputConnectors[0].connect(noeud)
+        if i >= len(noeud.inputConnectors):
+            raise RuntimeError(f'{noeud.name} : connecteur {i} absent, 3 entrées maximum par GLSL TOP')
+        noeud.inputConnectors[i].connect(entree)
 
 
 def shader(nom, entrees, definitions, corps):
@@ -128,24 +128,33 @@ for noeud in (retour, trace):
     regler(noeud, 'format', 'rgba16float')
 
 # Le pollen passe le relais au masque revele : il brille là où le mouvement est neuf, puis s'éteint
-# à mesure que la plante se dévoile, y compris dans les creux sombres entre les fleurs
-or_pollen = 'vec3({}, {}, {})'.format(*(float(v) for v in TEINTE))
-pollen, code_pollen = shader('pol_pollen', (trace, revele, graine, seuil, fleurs),
-                             {'OR': or_pollen, 'INTENSITE': float(INTENSITE), 'ECLAT_FLEURS': float(ECLAT_FLEURS),
-                              'DISPARITION': float(DISPARITION)},
-                             '''out vec4 fragColor;
+# à mesure que la plante se dévoile, y compris dans les creux sombres entre les fleurs.
+# pol_relais range l'état dans deux canaux : rouge = pollen en attente, vert = part déjà passée aux plantes
+relais, code_relais = shader('pol_relais', (trace, revele, graine), {'DISPARITION': float(DISPARITION)}, '''out vec4 fragColor;
 void main()
 {
     vec2 uv = vUV.st;
     float trace = texture(sTD2DInputs[0], uv).r;
     float revele = clamp(texture(sTD2DInputs[1], uv).r, 0.0, 1.0);
     float graine = texture(sTD2DInputs[2], uv).r;
-    float grain = clamp(texture(sTD2DInputs[3], uv).r, 0.0, 1.0);
-    vec3 fleur = texture(sTD2DInputs[4], uv).rgb;
-    float relais = smoothstep(0.0, DISPARITION, revele);
-    float attente = clamp(trace * (1.0 - relais) + graine, 0.0, 1.0);
-    vec3 couleur = mix(OR, fleur * ECLAT_FLEURS, relais) * INTENSITE;
-    fragColor = TDOutputSwizzle(vec4(couleur * attente * grain, 1.0));
+    float passe = smoothstep(0.0, DISPARITION, revele);
+    float attente = clamp(trace * (1.0 - passe) + graine, 0.0, 1.0);
+    fragColor = TDOutputSwizzle(vec4(attente, passe, 0.0, 1.0));
+}
+''')
+
+or_pollen = 'vec3({}, {}, {})'.format(*(float(v) for v in TEINTE))
+pollen, code_pollen = shader('pol_pollen', (relais, seuil, fleurs),
+                             {'OR': or_pollen, 'INTENSITE': float(INTENSITE), 'ECLAT_FLEURS': float(ECLAT_FLEURS)},
+                             '''out vec4 fragColor;
+void main()
+{
+    vec2 uv = vUV.st;
+    vec2 etat = texture(sTD2DInputs[0], uv).rg;
+    float grain = clamp(texture(sTD2DInputs[1], uv).r, 0.0, 1.0);
+    vec3 fleur = texture(sTD2DInputs[2], uv).rgb;
+    vec3 couleur = mix(OR, fleur * ECLAT_FLEURS, etat.y) * INTENSITE;
+    fragColor = TDOutputSwizzle(vec4(couleur * etat.x * grain, 1.0));
 }
 ''')
 
@@ -164,8 +173,8 @@ sortie.inputConnectors[1].connect(eclat)
 regler(sortie, 'operand', 'add')
 regler(fenetre, 'winop', 'sortie')
 
-rangee1 = (scintille, seuil, retour, trace, pollen, lueur, eclat)
-rangee2 = (fleurs, code_trace, code_pollen)
+rangee1 = (scintille, seuil, retour, trace, relais, pollen, lueur, eclat)
+rangee2 = (fleurs, code_trace, code_relais, code_pollen)
 for i, noeud in enumerate(rangee1):
     noeud.nodeX = comp.nodeX + 150 * i
     noeud.nodeY = comp.nodeY - 250
@@ -175,17 +184,18 @@ for i, noeud in enumerate(rangee2):
 sortie.nodeX = comp.nodeX + 150
 sortie.nodeY = comp.nodeY
 
-for noeud in (trace, pollen):
+for noeud in (trace, relais, pollen):
     noeud.cook(force=True)
     print('Shader', noeud.name, ':', noeud.errors() or noeud.warnings() or 'compilé sans erreur')
 seuil.cook(force=True)
 grains_allumes = float((seuil.numpyArray()[..., 0] > 0.5).mean())
 print(f'Grain : seuil {SEUIL_BAS:.3f}-{SEUIL_HAUT:.3f}, {grains_allumes:.1%} des pixels allumés (cible {DENSITE:.0%})')
 print('Moyennes :', moyenne('pol_trace'), ',', moyenne('revele'), ',', moyenne('pol_pollen'))
-ordre_correct = [e.name for e in trace.inputs] == [source.name, retour.name] and \
-    [e.name for e in pollen.inputs] == [n.name for n in (trace, revele, graine, seuil, fleurs)]
+attendu = [(trace, (source, retour)), (relais, (trace, revele, graine)), (pollen, (relais, seuil, fleurs))]
+ordre_correct = all([e.name for e in noeud.inputs] == [n.name for n in entrees] for noeud, entrees in attendu)
 print('Ordre des entrées des shaders :', 'correct' if ordre_correct else 'INCORRECT')
 if not ordre_correct:
-    print('  pol_trace :', [e.name for e in trace.inputs], '/ pol_pollen :', [e.name for e in pollen.inputs])
+    for noeud, _ in attendu:
+        print(' ', noeud.name, ':', [e.name for e in noeud.inputs])
 print('Entrées sortie :', [e.name for e in sortie.inputs])
 print('Paramètres introuvables :', manquants or 'aucun')

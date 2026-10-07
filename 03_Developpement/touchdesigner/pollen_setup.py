@@ -9,6 +9,8 @@ LUEUR = 2
 DECLIN = 0.96
 DISPARITION = 0.5
 ECLAT_FLEURS = 1.6
+ROSE = (1.0, 0.45, 0.7)
+ENVOL = 0.9
 
 reseau = op('/project1')
 source = op('/project1/inv_forme') or op('/project1/org_forme')
@@ -113,6 +115,15 @@ fleurs = obtenir('pol_fleurs', blurTOP)
 fleurs.inputConnectors[0].connect(comp)
 regler(fleurs, 'size', 8)
 
+# La force du son (son_setup.py) arrive dans une image unie : un GLSL TOP lit des textures, pas des CHOP
+son = obtenir('pol_son', constantTOP)
+for canal in ('colorr', 'colorg', 'colorb'):
+    if op('/project1/son_force') is not None:
+        regler(son, canal, expr="max(0.0, min(1.0, op('/project1/son_force')[0].eval()))")
+    else:
+        regler(son, canal, 0)
+regler(son, 'alpha', 1)
+
 retour = obtenir('pol_retour', feedbackTOP)
 retour.inputConnectors[0].connect(source)
 trace, code_trace = shader('pol_trace', (source, retour), {'DECLIN': float(DECLIN)}, '''out vec4 fragColor;
@@ -129,32 +140,50 @@ for noeud in (retour, trace):
 
 # Le pollen passe le relais au masque revele : il brille là où le mouvement est neuf, puis s'éteint
 # à mesure que la plante se dévoile, y compris dans les creux sombres entre les fleurs.
-# pol_relais range l'état dans deux canaux : rouge = pollen en attente, vert = part déjà passée aux plantes
-relais, code_relais = shader('pol_relais', (trace, revele, graine), {'DISPARITION': float(DISPARITION)}, '''out vec4 fragColor;
+# Trois entrées au plus par shader : pol_entrees réunit la graine (rouge) et la force du son (vert) dans une seule image.
+# pol_relais range ensuite l'état dans trois canaux : rouge = pollen en attente, vert = part déjà passée aux plantes,
+# bleu = pétales soulevés par un clap, seulement là où la végétation est déjà visible
+entrees, code_entrees = shader('pol_entrees', (graine, son), {}, '''out vec4 fragColor;
+void main()
+{
+    float graine = texture(sTD2DInputs[0], vUV.st).r;
+    float son = clamp(texture(sTD2DInputs[1], vUV.st).r, 0.0, 1.0);
+    fragColor = TDOutputSwizzle(vec4(graine, son, 0.0, 1.0));
+}
+''')
+
+relais, code_relais = shader('pol_relais', (trace, revele, entrees), {'DISPARITION': float(DISPARITION)}, '''out vec4 fragColor;
 void main()
 {
     vec2 uv = vUV.st;
     float trace = texture(sTD2DInputs[0], uv).r;
     float revele = clamp(texture(sTD2DInputs[1], uv).r, 0.0, 1.0);
-    float graine = texture(sTD2DInputs[2], uv).r;
+    vec2 entrees = texture(sTD2DInputs[2], uv).rg;
     float passe = smoothstep(0.0, DISPARITION, revele);
-    float attente = clamp(trace * (1.0 - passe) + graine, 0.0, 1.0);
-    fragColor = TDOutputSwizzle(vec4(attente, passe, 0.0, 1.0));
+    float attente = clamp(trace * (1.0 - passe) + entrees.x, 0.0, 1.0);
+    fragColor = TDOutputSwizzle(vec4(attente, passe, entrees.y * passe, 1.0));
 }
 ''')
 
-or_pollen = 'vec3({}, {}, {})'.format(*(float(v) for v in TEINTE))
+def couleur_glsl(rgb):
+    return 'vec3({}, {}, {})'.format(*(float(v) for v in rgb))
+
+
+# Les pétales lisent le même grain une seconde fois, décalé : deux fois plus de points, sans nouveau bruit à calculer
 pollen, code_pollen = shader('pol_pollen', (relais, seuil, fleurs),
-                             {'OR': or_pollen, 'INTENSITE': float(INTENSITE), 'ECLAT_FLEURS': float(ECLAT_FLEURS)},
+                             {'OR': couleur_glsl(TEINTE), 'ROSE': couleur_glsl(ROSE), 'INTENSITE': float(INTENSITE),
+                              'ECLAT_FLEURS': float(ECLAT_FLEURS), 'ENVOL': float(ENVOL)},
                              '''out vec4 fragColor;
 void main()
 {
     vec2 uv = vUV.st;
-    vec2 etat = texture(sTD2DInputs[0], uv).rg;
+    vec3 etat = texture(sTD2DInputs[0], uv).rgb;
     float grain = clamp(texture(sTD2DInputs[1], uv).r, 0.0, 1.0);
+    float grain_decale = clamp(texture(sTD2DInputs[1], fract(uv + vec2(0.37, 0.61))).r, 0.0, 1.0);
     vec3 fleur = texture(sTD2DInputs[2], uv).rgb;
     vec3 couleur = mix(OR, fleur * ECLAT_FLEURS, etat.y) * INTENSITE;
-    fragColor = TDOutputSwizzle(vec4(couleur * etat.x * grain, 1.0));
+    vec3 petales = ROSE * etat.z * max(grain, grain_decale) * ENVOL;
+    fragColor = TDOutputSwizzle(vec4(couleur * etat.x * grain + petales, 1.0));
 }
 ''')
 
@@ -173,8 +202,8 @@ sortie.inputConnectors[1].connect(eclat)
 regler(sortie, 'operand', 'add')
 regler(fenetre, 'winop', 'sortie')
 
-rangee1 = (scintille, seuil, retour, trace, relais, pollen, lueur, eclat)
-rangee2 = (fleurs, code_trace, code_relais, code_pollen)
+rangee1 = (scintille, seuil, retour, trace, son, entrees, relais, pollen, lueur, eclat)
+rangee2 = (fleurs, code_trace, code_entrees, code_relais, code_pollen)
 for i, noeud in enumerate(rangee1):
     noeud.nodeX = comp.nodeX + 150 * i
     noeud.nodeY = comp.nodeY - 250
@@ -184,18 +213,20 @@ for i, noeud in enumerate(rangee2):
 sortie.nodeX = comp.nodeX + 150
 sortie.nodeY = comp.nodeY
 
-for noeud in (trace, relais, pollen):
+for noeud in (trace, entrees, relais, pollen):
     noeud.cook(force=True)
     print('Shader', noeud.name, ':', noeud.errors() or noeud.warnings() or 'compilé sans erreur')
 seuil.cook(force=True)
 grains_allumes = float((seuil.numpyArray()[..., 0] > 0.5).mean())
 print(f'Grain : seuil {SEUIL_BAS:.3f}-{SEUIL_HAUT:.3f}, {grains_allumes:.1%} des pixels allumés (cible {DENSITE:.0%})')
 print('Moyennes :', moyenne('pol_trace'), ',', moyenne('revele'), ',', moyenne('pol_pollen'))
-attendu = [(trace, (source, retour)), (relais, (trace, revele, graine)), (pollen, (relais, seuil, fleurs))]
+attendu = [(trace, (source, retour)), (entrees, (graine, son)), (relais, (trace, revele, entrees)),
+           (pollen, (relais, seuil, fleurs))]
 ordre_correct = all([e.name for e in noeud.inputs] == [n.name for n in entrees] for noeud, entrees in attendu)
 print('Ordre des entrées des shaders :', 'correct' if ordre_correct else 'INCORRECT')
 if not ordre_correct:
     for noeud, _ in attendu:
         print(' ', noeud.name, ':', [e.name for e in noeud.inputs])
+print('Force du son :', 'reliée à son_force' if op('/project1/son_force') is not None else 'à 0 (lancer son_setup.py pour les pétales)')
 print('Entrées sortie :', [e.name for e in sortie.inputs])
 print('Paramètres introuvables :', manquants or 'aucun')

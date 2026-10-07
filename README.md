@@ -30,18 +30,20 @@ Webcam
 Extraction du mouvement : soustraction d'images décalées + traînée (feedback)   → MotionMask
   │
   ▼
-Formes organiques : flou, seuil, bruit coloré                                     → org_entree
+Formes organiques : flou, seuil                                                   → org_forme
   │                                        │
   │                                        └─► Énergie (surface en mouvement, lissée)
+  ▼                                              │
+Mode invitation : + graine fantôme quand la scène est vide                       → inv_forme
   │                                              │
-  ▼                                              ▼
-StreamDiffusionTD (SD-Turbo, TensorRT) ◄── poids de 3 prompts : feuilles / bourgeons / fleurs
-  │
-  ▼
-Masquage : × masque de révélation (flou + lissage dans le temps)                  → comp2
-  │
-  ▼
-Window COMP → Projecteur
+  ├─► × bruit coloré ─► StreamDiffusionTD ◄──────┘ poids de 3 prompts : feuilles / bourgeons / fleurs
+  │                        │
+  ├─► Masque de révélation lent ─► × (gain + gamma d'affichage)                   → comp2
+  │                                              │
+  └─► Pollen instantané (3 shaders GLSL) ────────┴─► +                            → sortie
+                                                    │
+                                                    ▼
+                                        Window COMP → Projecteur
 ```
 
 Deux pipelines de génération coexistent dans ce projet :
@@ -63,6 +65,10 @@ SDXL-Turbo a d'abord été testé pour StreamDiffusionTD (qualité visuelle jug�
 - **L'énergie fait fleurir** : la quantité de mouvement fait évoluer la végétation de feuilles en bourgeons puis en fleurs, par un mélange de trois prompts pondérés en temps réel
 - **Formes organiques** : la traînée est arrondie en blobs (flou + seuil) et remplie de bruit coloré avant la génération, d'après la chaîne d'effets de la vidéo de référence
 - **Révélation lente** : la végétation apparaît progressivement et meurt doucement après le passage, au lieu de s'éteindre d'un coup
+- **Mode invitation** : quand la scène reste vide, une graine fantôme apparaît en environ 4 secondes, erre lentement et laisse un sentier de végétation. Elle s'efface en une demi-seconde dès qu'une personne entre dans le champ
+- **Pollen instantané** : des grains dorés scintillent sous les pas dès la première image, à la cadence de TouchDesigner (une vingtaine d'images par seconde à l'école), avant que l'IA ait fini de générer (2,6 FPS). Ils s'éteignent pendant que la plante se dévoile et prennent sa couleur au passage
+- **Affichage plus franc** : le masque de révélation reçoit un gain calé sur la mesure réelle et un gamma, pour que les fleurs gardent leur éclat sans que la mort lente raccourcisse
+- **Démarrage automatique** : le stream se lance seul 8 secondes après l'ouverture du projet
 - Ancrage de style (vue du dessus, pétales détaillés, fond noir) pour une cohérence visuelle d'une génération à l'autre
 - Sortie projecteur via TouchDesigner (Window COMP, écran étendu)
 - Réglages posés par scripts Python exécutés dans le Textport ([`03_Developpement/touchdesigner/`](03_Developpement/touchdesigner/)), pour reproduire la configuration d'une machine à l'autre
@@ -83,9 +89,10 @@ Au départ, je voulais reproduire le principe de [La Serre des mondes](https://m
 
 - **l'énergie qui fait fleurir** : la quantité de mouvement fait passer la végétation des feuilles aux bourgeons puis aux fleurs, par un mélange de trois prompts pondérés en temps réel ;
 - **la révélation lente** : la végétation apparaît progressivement et meurt doucement après le passage, grâce à un masque lissé dans le temps ;
+- **le mode invitation, le pollen instantané et le démarrage automatique**, pensés pour capter un passant en quelques secondes et masquer la latence de la génération ;
 - le masquage après la génération, qui garantit un mur vide tant que personne ne bouge ;
 - le **pipeline Python de secours** (OpenCV, diffusers et SD-Turbo, relié à TouchDesigner par Spout) ;
-- **tous les diagnostics** documentés dans ce dépôt (installation de StreamDiffusionTD, ControlNet à poids nul, NumPy rétrogradé, ONNX figé à l'ancienne résolution, etc.) ;
+- **tous les diagnostics** documentés dans ce dépôt (installation de StreamDiffusionTD, ControlNet à poids nul puis trouvé désactivé, NumPy rétrogradé, ONNX figé à l'ancienne résolution, connecteurs d'entrée du GLSL TOP, etc.) ;
 - le **calibrage** : choix du modèle SD-Turbo face à SDXL-Turbo sur mesures, résolution par machine, mesure de l'énergie sur les formes organiques plutôt que sur le masque brut ;
 - les scripts qui posent ces réglages dans TouchDesigner, pour reproduire la configuration d'une machine à l'autre.
 
@@ -109,11 +116,15 @@ Au départ, je voulais reproduire le principe de [La Serre des mondes](https://m
 
 **Mesurer la forme du mouvement plutôt que le signal brut.** L'énergie qui fait éclore les fleurs était d'abord la moyenne du masque de mouvement. À l'école, ça marchait. Dans une pièce plus sombre, la webcam monte son gain et le masque se couvre de bruit coloré : sa moyenne restait la même qu'on danse ou non, et la plante ne dépassait jamais le stade des feuilles. Plutôt que de recalibrer à chaque lieu, la mesure a été déplacée sur les blobs organiques déjà calculés pour la génération : le flou efface le bruit en grains fins, le seuil ne garde que les vraies zones de mouvement (scène vide ~0,003 contre ~0,11 en mouvement). Conséquence assumée : l'énergie mesure la surface parcourue plutôt que la vitesse, donc plus il y a de monde, plus ça fleurit.
 
+**Remplacer une chaîne de nodes par un shader quand le calcul doit être exact.** Le pollen était d'abord une chaîne de quinze Composite TOP (trace, soustraction des zones fleuries, multiplication par le grain). À l'école, il couvrait tout le mur, même là où personne n'avait bougé. Un test intégré au script a écarté la première hypothèse : la soustraction allait bien dans le bon sens. La cause exacte n'a pas pu être mesurée, et le suspect principal reste la transparence : une soustraction 1 − 1 rend le pixel transparent, et le Composite TOP ne traite pas forcément un pixel transparent comme un simple zéro. Plutôt que de chercher la règle cachée de chaque opération, le calcul a été réécrit dans des GLSL TOP. Ils lisent chaque entrée sur un canal précis, coupent les valeurs négatives et forcent l'opacité à 1, et la formule entière tient dans un Text DAT. Le passage aux shaders a révélé deux pièges de TouchDesigner, documentés dans les leçons apprises : pendant un script, un GLSL TOP neuf n'expose que trois connecteurs d'entrée, et brancher depuis la sortie remplace l'entrée 0 au lieu d'en ajouter une.
+
+**Caler les seuils sur la mesure plutôt que les deviner.** Deux réglages visuels sont calculés à partir des données réelles au lancement du script. La densité du pollen vient d'un quantile du bruit (seuls 4 % des pixels deviennent des grains, mesuré à 3,9 %). L'éclat des fleurs vient du 90e centile du masque de révélation dans la zone active : la mesure de l'école donnait une médiane de 0,20, donc les fleurs s'affichaient à un cinquième de leur éclat. Un gain calé sur ce centile, suivi d'un gamma, ramène la partie dense de la zone à pleine luminosité. Le 0 reste à 0, donc la mort lente se termine au même moment.
+
 D'autres décisions du même genre sont documentées au fil du projet dans [ROADMAP.md](ROADMAP.md) et [04_Documentation/Lecons-apprises.md](04_Documentation/Lecons-apprises.md).
 
 ## Installation
 
-Le projet TouchDesigner se trouve dans [`03_Developpement/touchdesigner/reflet.toe`](03_Developpement/touchdesigner/reflet.toe). Après l'avoir ouvert, il faut pointer les dossiers d'installation de StreamDiffusionTD (onglet Install) vers ceux de la machine, puis lancer dans le Textport, dans cet ordre, `energie_setup.py`, `revele_setup.py` et `organique_setup.py`. Ces scripts posent les derniers réglages, même si le `.toe` versionné est un peu plus ancien.
+Le projet TouchDesigner se trouve dans [`03_Developpement/touchdesigner/reflet.toe`](03_Developpement/touchdesigner/reflet.toe). Après l'avoir ouvert, il faut pointer les dossiers d'installation de StreamDiffusionTD (onglet Install) vers ceux de la machine, puis lancer dans le Textport, dans cet ordre, `energie_setup.py`, `revele_setup.py`, `organique_setup.py`, `invitation_setup.py`, `pollen_setup.py`, `affichage_setup.py` et `demarrage_setup.py`. Ces scripts posent les derniers réglages, même si le `.toe` versionné est un peu plus ancien. Chaque ligne collée dans le Textport doit commencer directement par `exec`, sans espace devant, sinon Python répond `IndentationError`.
 
 ### Installer le projet sur une nouvelle machine
 
@@ -121,7 +132,7 @@ Le projet TouchDesigner se trouve dans [`03_Developpement/touchdesigner/reflet.t
 2. Installer StreamDiffusionTD avec son installeur intégré, en suivant [le guide d'installation](03_Developpement/GUIDE-Installation-StreamDiffusionTD-PC-Ecole.md).
 3. Lancer `outils\Debut de seance.bat` pour ouvrir `reflet.toe`, sans cliquer sur Start Stream tout de suite.
 4. Sur cette machine, remettre dans l'onglet Install de StreamDiffusionTD les quatre dossiers d'installation, choisir la résolution adaptée à la mémoire de la carte graphique (512×512 pour 6 Go, 1024×832 possible avec 12 Go), puis sélectionner la bonne webcam dans le node `camera_1` : ces réglages voyagent avec le fichier `.toe` mais dépendent de la machine.
-5. Relancer dans le Textport les trois scripts du dossier `touchdesigner/`, puis démarrer le stream.
+5. Relancer dans le Textport les scripts du dossier `touchdesigner/`, dans l'ordre indiqué plus haut. Le dernier démarre le stream.
 
 ### Séances de travail sur plusieurs machines
 

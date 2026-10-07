@@ -1,6 +1,8 @@
 import numpy as np
 
 GAMMA = 0.5
+QUANTILE_PLEIN = 0.9
+PLEIN_DEFAUT = 0.4
 
 reseau = op('/project1')
 revele = op('/project1/revele')
@@ -26,14 +28,24 @@ def regler(noeud, nom, valeur):
     par.val = valeur
 
 
-# comp2 multiplie la génération par revele, qui passe l'essentiel de son temps entre 0,3 et 0,7 : les fleurs
-# s'affichaient à cette fraction de leur éclat. Un gamma < 1 éclaircit ces valeurs intermédiaires mais laisse
-# 0 à 0 et 1 à 1, donc l'apparition et la mort lente gardent leur durée. Le pollen continue de lire revele brut.
+# comp2 multiplie la génération par revele, qui dépasse rarement 0,4 : le masque de mouvement marque surtout
+# les contours du corps, et le flou de revele les étale. Les fleurs s'affichaient à cette fraction de leur éclat.
+# Le gain est calé sur un centile de la vraie zone active (PLEIN atteint = pleine luminosité), puis un gamma < 1
+# adoucit le reste. 0 reste 0 : la mort lente se termine au même moment. Le pollen continue de lire revele brut.
+masque = revele.numpyArray()[..., 0]
+actif = masque > 0.02
+mesure = int(actif.sum()) > 1000
+if mesure:
+    mediane = float(np.median(masque[actif]))
+    PLEIN = min(max(float(np.quantile(masque[actif], QUANTILE_PLEIN)), 0.15), 1.0)
+else:
+    PLEIN = PLEIN_DEFAUT
+
 code = obtenir('revele_affiche_code', textDAT)
-code.text = f'#define GAMMA {float(GAMMA)}\n' + '''out vec4 fragColor;
+code.text = f'#define GAMMA {float(GAMMA)}\n#define PLEIN {PLEIN:.4f}\n' + '''out vec4 fragColor;
 void main()
 {
-    float masque = clamp(texture(sTD2DInputs[0], vUV.st).r, 0.0, 1.0);
+    float masque = clamp(texture(sTD2DInputs[0], vUV.st).r / PLEIN, 0.0, 1.0);
     fragColor = TDOutputSwizzle(vec4(vec3(pow(masque, GAMMA)), 1.0));
 }
 '''
@@ -50,12 +62,10 @@ code.nodeY = affiche.nodeY - 150
 
 affiche.cook(force=True)
 print('Shader revele_affiche :', affiche.errors() or affiche.warnings() or 'compilé sans erreur')
-masque = revele.numpyArray()[..., 0]
-actif = masque > 0.02
-if actif.any():
-    mediane = float(np.median(masque[actif]))
-    print(f"Masque dans la zone active : médiane {mediane:.2f}, affichée à {mediane ** GAMMA:.2f}")
+if mesure:
+    affichee = min(mediane / PLEIN, 1.0) ** GAMMA
+    print(f"Masque dans la zone active : médiane {mediane:.2f}, pleine luminosité dès {PLEIN:.2f}, médiane affichée à {affichee:.2f}")
 else:
-    print('Masque vide pour l\'instant : bouger devant la caméra puis relancer pour voir la mesure')
+    print(f"Pas assez de mouvement pour mesurer : pleine luminosité dès {PLEIN:.2f} (valeur par défaut). Bouger puis relancer.")
 print('Entrées comp2 :', [e.name for e in comp.inputs])
 print('Paramètres introuvables :', manquants or 'aucun')

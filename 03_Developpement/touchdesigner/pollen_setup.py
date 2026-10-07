@@ -60,8 +60,6 @@ def moyenne(nom):
 
 
 def brancher(noeud, entrees):
-    for connecteur in noeud.inputConnectors:
-        connecteur.disconnect()
     # Un GLSL TOP n'ajoute pas tout de suite ses connecteurs d'entrée : au-delà, on branche depuis la sortie, qui prend la prochaine entrée libre
     for i, entree in enumerate(entrees):
         if i < len(noeud.inputConnectors):
@@ -74,7 +72,11 @@ def shader(nom, entrees, definitions, corps):
     code = obtenir(nom + '_code', textDAT)
     entete = '\n'.join(f'#define {cle} {valeur}' for cle, valeur in definitions.items())
     code.text = entete + '\n' + corps
-    noeud = obtenir(nom, glslTOP)
+    # Recréé à chaque lancement : débrancher une entrée d'un TOP multi-entrées décale les suivantes et mélange l'ordre de sTD2DInputs
+    ancien = op('/project1/' + nom)
+    if ancien is not None:
+        ancien.destroy()
+    noeud = reseau.create(glslTOP, nom)
     regler(noeud, 'pixeldat', code.path)
     brancher(noeud, entrees)
     return noeud, code
@@ -183,5 +185,7 @@ print('Moyennes :', moyenne('pol_trace'), ',', moyenne('revele'), ',', moyenne('
 ordre_correct = [e.name for e in trace.inputs] == [source.name, retour.name] and \
     [e.name for e in pollen.inputs] == [n.name for n in (trace, revele, graine, seuil, fleurs)]
 print('Ordre des entrées des shaders :', 'correct' if ordre_correct else 'INCORRECT')
+if not ordre_correct:
+    print('  pol_trace :', [e.name for e in trace.inputs], '/ pol_pollen :', [e.name for e in pollen.inputs])
 print('Entrées sortie :', [e.name for e in sortie.inputs])
 print('Paramètres introuvables :', manquants or 'aucun')

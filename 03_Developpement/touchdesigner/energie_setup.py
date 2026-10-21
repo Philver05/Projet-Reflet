@@ -9,6 +9,9 @@ PROMPTS = [
 # Mesuré sur org_forme (blob flouté et seuillé) : scène vide ~0.003, mouvement ~0.11, pic ~0.31
 ENERGIE_MIN = 0.02
 ENERGIE_MAX = 0.25
+# Montée rapide pour que les fleurs suivent le geste, descente lente pour garder la mort douce
+MONTEE = 1
+DESCENTE = 4
 
 reseau = op('/project1')
 sd = op('/project1/StreamDiffusionTD')
@@ -30,8 +33,8 @@ brute.par.top = 'energie_analyse'
 
 lissee = obtenir('energie_lissee', lagCHOP)
 lissee.inputConnectors[0].connect(brute)
-lissee.par.lag1 = 3
-lissee.par.lag2 = 4
+lissee.par.lag1 = MONTEE
+lissee.par.lag2 = DESCENTE
 
 energie = obtenir('energie', mathCHOP)
 energie.inputConnectors[0].connect(lissee)
@@ -47,7 +50,9 @@ for i, noeud in enumerate([analyse, brute, lissee, energie]):
 sd.seq.Promptdict.numBlocks = len(PROMPTS)
 
 # Paliers de 0.05 : le poids ne change pas à chaque frame, StreamDiffusionTD n'est pas sollicité en continu
-E = "(round(max(0.0, min(1.0, op('/project1/energie')[0].eval())) * 20) / 20)"
+# Le clap (son_setup.py) pousse l'énergie au maximum : relancer ce script ne doit pas couper ce lien
+SOURCE = "max(op('/project1/energie')[0].eval(), op('/project1/son_force')[0].eval() if op('/project1/son_force') else 0.0)"
+E = f"(round(max(0.0, min(1.0, {SOURCE})) * 20) / 20)"
 POIDS = [
     f"max(0.0, 1 - 2 * {E})",
     f"1 - abs(2 * {E} - 1)",

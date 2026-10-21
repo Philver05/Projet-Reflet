@@ -1,9 +1,12 @@
-STYLE_ANCHOR = ", top down view, intricate details, dewdrops, soft glowing light, vibrant saturated colors, award winning botanical photography, black background"
+# Direction « sous-bois bioluminescent » (21 oct), choisie sur la planche 04_Documentation/exploration-visuelle :
+# des sujets plats, vus du dessus, qui émettent leur propre lumière. « botanical photography » est retiré,
+# car il ramenait des bouquets vus de côté, avec leurs tiges.
+STYLE_ANCHOR = ", top down view, seen from directly above, bioluminescent glow, luminous, intricate details, vibrant saturated colors, dark, black background"
 
 PROMPTS = [
-    "lush green leaves and delicate ferns, fresh foliage" + STYLE_ANCHOR,
-    "closed flower buds on green stems, unopened blue and white blossoms, young sprouts" + STYLE_ANCHOR,
-    "explosion of blooming wildflowers, blue cornflowers, white daisies with yellow centers, purple bellflowers, pink cosmos" + STYLE_ANCHOR,
+    "bioluminescent lichen patterns on dark forest floor, soft teal glow" + STYLE_ANCHOR,
+    "glowing mycelium network spreading on dark ground, luminous cyan filaments and tiny glowing buds" + STYLE_ANCHOR,
+    "luminous bioluminescent blossoms opening, glowing cyan and magenta petals, sparkling spores" + STYLE_ANCHOR,
 ]
 
 # Mesuré sur org_forme (blob flouté et seuillé) : scène vide ~0.003, mouvement ~0.11, pic ~0.31

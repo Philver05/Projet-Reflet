@@ -1,8 +1,9 @@
 import glob
 import os
 
-LARGEUR = 512
-HAUTEUR = 512
+# Compromis par défaut : 1,7 fois moins de pixels que 1024×832, deux fois plus de détail que 512×512.
+# Pour une autre taille (multiples de 64), écrire dans le Textport avant le exec : RESOLUTION = (1024, 832)
+LARGEUR, HAUTEUR = globals().get('RESOLUTION', (768, 640))
 
 sd = op('/project1/StreamDiffusionTD')
 dossier_moteurs = sd.par.Enginefolder.eval()
@@ -46,5 +47,5 @@ else:
         for dossier in configs:
             pret = os.path.isfile(os.path.join(dossier, 'unet.engine'))
             print(' ', os.path.basename(dossier), ':', 'moteur déjà prêt' if pret else 'moteur à construire au prochain Start Stream (environ 8 min)')
-        print(f'Ancien moteur gardé sous « @{actuelle[0]}x{actuelle[1]} » : pour revenir, mets LARGEUR et HAUTEUR à {actuelle[0]} et {actuelle[1]}, puis relance ce script.')
+        print(f'Ancien moteur gardé sous « @{actuelle[0]}x{actuelle[1]} ». Pour y revenir sans recompiler, écrire RESOLUTION = ({actuelle[0]}, {actuelle[1]}) dans le Textport, puis relancer ce script.')
 print('Moteurs trouvés dans', dossier_moteurs, ':', [os.path.basename(d) for d in configs] or 'aucun')

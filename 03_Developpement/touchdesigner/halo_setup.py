@@ -60,6 +60,8 @@ if ancien is not None:
     ancien.destroy()
 halo = reseau.create(glslTOP, 'halo')
 regler(halo, 'pixeldat', code.path)
+# Un GLSL TOP créé par script sort en 256×256 par défaut : on lui impose la taille de son entrée 0
+regler(halo, 'outputresolution', 'useinput')
 for i, entree in enumerate((comp, *flous)):
     halo.inputConnectors[i].connect(entree)
 
@@ -74,4 +76,8 @@ halo.cook(force=True)
 print('Shader halo :', halo.errors() or halo.warnings() or 'compilé sans erreur')
 print('Entrées halo :', [e.name for e in halo.inputs])
 print('Entrées sortie :', [e.name for e in sortie.inputs])
+for nom in ('StreamDiffusionTD/out1', 'comp2', 'halo', 'sortie', 'aligne', 'pol_pollen'):
+    noeud = op('/project1/' + nom)
+    if noeud is not None:
+        print(f'  {nom} : {noeud.width}×{noeud.height}')
 print('Paramètres introuvables :', manquants or 'aucun')

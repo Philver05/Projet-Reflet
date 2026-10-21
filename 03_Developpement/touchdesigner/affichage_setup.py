@@ -51,6 +51,8 @@ void main()
 '''
 affiche = obtenir('revele_affiche', glslTOP)
 regler(affiche, 'pixeldat', code.path)
+# Un GLSL TOP créé par script sort en 256×256 par défaut : on lui impose la taille de son entrée 0
+regler(affiche, 'outputresolution', 'useinput')
 regler(affiche, 'format', 'rgba16float')
 affiche.inputConnectors[0].connect(revele)
 comp.inputConnectors[1].connect(affiche)

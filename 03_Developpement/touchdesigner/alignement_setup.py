@@ -40,6 +40,8 @@ if not code.text.startswith('#define H'):
 
 aligne = obtenir('aligne', glslTOP)
 regler(aligne, 'pixeldat', code.path)
+# Un GLSL TOP créé par script sort en 256×256 par défaut : on lui impose la taille de son entrée 0
+regler(aligne, 'outputresolution', 'useinput')
 aligne.inputConnectors[0].connect(camera)
 
 mire_code = obtenir('aligne_mire_code', textDAT)

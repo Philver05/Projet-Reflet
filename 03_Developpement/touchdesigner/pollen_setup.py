@@ -84,6 +84,8 @@ def shader(nom, entrees, definitions, corps):
         ancien.destroy()
     noeud = reseau.create(glslTOP, nom)
     regler(noeud, 'pixeldat', code.path)
+    # Un GLSL TOP créé par script sort en 256×256 par défaut : on lui impose la taille de son entrée 0
+    regler(noeud, 'outputresolution', 'useinput')
     brancher(noeud, entrees)
     return noeud, code
 

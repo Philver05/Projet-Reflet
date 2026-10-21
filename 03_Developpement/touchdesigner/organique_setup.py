@@ -33,14 +33,19 @@ bruit.par.period = GRAIN_BRUIT
 bruit.par.tz.expr = f"absTime.seconds * {VITESSE_BRUIT}"
 bruit.par.tz.mode = ParMode.EXPRESSION
 
-entree = obtenir('org_entree', compositeTOP)
-entree.inputConnectors[0].connect(forme)
-entree.inputConnectors[1].connect(bruit)
-entree.par.operand = 'multiply'
+entree = op('/project1/org_entree')
+if entree is not None and not isinstance(entree, compositeTOP):
+    # Depuis le 21 oct, org_entree est le GLSL en palette douce de entree_setup.py : on ne le remplace pas
+    print('org_entree vient de entree_setup.py : laissé tel quel')
+else:
+    entree = obtenir('org_entree', compositeTOP)
+    entree.inputConnectors[0].connect(forme)
+    entree.inputConnectors[1].connect(bruit)
+    entree.par.operand = 'multiply'
 
-for connecteur in sd.inputConnectors:
-    if any(lien.owner == masque for lien in connecteur.connections):
-        connecteur.connect(entree)
+    for connecteur in sd.inputConnectors:
+        if any(lien.owner == masque for lien in connecteur.connections):
+            connecteur.connect(entree)
 
 revele_flou = op('/project1/revele_flou')
 if revele_flou:

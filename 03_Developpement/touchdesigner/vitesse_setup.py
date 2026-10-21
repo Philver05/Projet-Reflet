@@ -1,7 +1,8 @@
 # La cohérence V2V réutilise l'attention des Cattmaxframes dernières images : à 3 ou 4 images par seconde,
 # 4 images de mémoire font qu'une nouvelle forme met plus d'une seconde à s'imposer. 1 image garde la cohérence
-# entre deux images voisines avec le moins d'inertie possible. Pour revenir : MEMOIRE = 4.
-MEMOIRE = globals().get('MEMOIRE', 1)
+# entre deux images voisines avec le moins d'inertie possible. Depuis l'entrée stable (entree_setup.py, 21 oct),
+# 2 images lissent le rendu sans trop d'inertie. Pour revenir : MEMOIRE = 4.
+MEMOIRE = globals().get('MEMOIRE', 2)
 
 sd = op('/project1/StreamDiffusionTD')
 reglages = {'Cattmaxframes': MEMOIRE, 'Cattinterval': 1, 'Debugmode': False}

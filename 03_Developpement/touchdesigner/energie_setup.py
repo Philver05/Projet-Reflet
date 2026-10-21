@@ -6,7 +6,7 @@ STYLE_ANCHOR = ", top down view, seen from directly above, bioluminescent glow, 
 PROMPTS = [
     "bioluminescent lichen patterns on dark forest floor, soft teal glow" + STYLE_ANCHOR,
     "glowing mycelium network spreading on dark ground, luminous cyan filaments and tiny glowing buds" + STYLE_ANCHOR,
-    "luminous bioluminescent blossoms opening, glowing cyan and magenta petals, sparkling spores" + STYLE_ANCHOR,
+    "luminous bioluminescent blossoms opening, glowing magenta and cyan petals with fine veins, delicate stamens, sparkling spores, macro detail" + STYLE_ANCHOR,
 ]
 
 # Mesuré sur org_forme (blob flouté et seuillé) : scène vide ~0.003, mouvement ~0.11, pic ~0.31

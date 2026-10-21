@@ -2,6 +2,9 @@ FLOU = 15
 VITESSE = 0.04
 
 reseau = op('/project1')
+existant = op('/project1/revele')
+if existant is not None and existant.OPType == 'glslTOP':
+    raise RuntimeError('revele a été remplacé le 21 oct par le shader de apparition_setup.py : relancer ce script-là')
 masque = op('/project1/MotionMask')
 comp = op('/project1/comp2')
 

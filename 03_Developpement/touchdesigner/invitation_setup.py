@@ -65,6 +65,12 @@ inv_forme.inputConnectors[0].connect(forme)
 inv_forme.inputConnectors[1].connect(ponderee)
 regler(inv_forme, 'operand', 'add')
 
+# Un Composite TOP prend la taille de sa dernière entrée (ici un Constant TOP en 256×256) : on impose celle de la forme
+for noeud in (ponderee, inv_forme):
+    regler(noeud, 'outputresolution', 'custom')
+    regler(noeud, 'resolutionw', expr="op('/project1/org_forme').width")
+    regler(noeud, 'resolutionh', expr="op('/project1/org_forme').height")
+
 entree.inputConnectors[0].connect(inv_forme)
 revele_flou.inputConnectors[0].connect(inv_forme)
 

@@ -35,6 +35,19 @@ def taille_projection():
 
 largeur, hauteur = taille_projection()
 
+# La silhouette garde la taille de la caméra : inv_graine_ponderee prenait celle de son Constant TOP (256×256),
+# et inv_forme, l'image envoyée à l'IA et au masque de révélation, en héritait depuis le 6 octobre
+for nom in ('inv_graine_ponderee', 'inv_forme'):
+    noeud = op('/project1/' + nom)
+    if noeud is not None:
+        regler(noeud, 'outputresolution', 'custom')
+        regler(noeud, 'resolutionw', expr="op('/project1/org_forme').width")
+        regler(noeud, 'resolutionh', expr="op('/project1/org_forme').height")
+for nom in ('org_entree', 'revele'):
+    noeud = op('/project1/' + nom)
+    if noeud is not None and noeud.OPType == 'glslTOP':
+        regler(noeud, 'outputresolution', 'useinput')
+
 # La végétation garde la taille de la génération
 comp = op('/project1/comp2')
 regler(comp, 'outputresolution', 'custom')
@@ -56,7 +69,8 @@ for nom in ('halo', 'pol_pollen', 'pol_eclat', 'sortie'):
 sd = op('/project1/StreamDiffusionTD')
 print(f'Génération demandée (Width × Height) : {int(sd.par.Width.eval())}×{int(sd.par.Height.eval())}')
 print(f'Projection : {largeur}×{hauteur} (limite de la licence : {LIMITE} pixels de côté)')
-for nom in ('StreamDiffusionTD/out1', 'fondu', 'revele_affiche', 'comp2', 'halo', 'pol_pollen', 'pol_eclat', 'sortie', 'aligne'):
+for nom in ('org_forme', 'inv_forme', 'org_entree', 'revele', 'StreamDiffusionTD/out1', 'fondu', 'revele_affiche', 'comp2', 'halo',
+            'pol_pollen', 'pol_eclat', 'sortie', 'aligne'):
     noeud = op('/project1/' + nom)
     if noeud is not None:
         noeud.cook(force=True)

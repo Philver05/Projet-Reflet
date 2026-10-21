@@ -21,7 +21,9 @@ def demarrer():
 def echantillonner():
     t = absTime.seconds - etat['debut']
     etat['t'].append(t)
-    etat['niveau'].append(abs(float(_op('son_niveau')[0].eval())))
+    # On calibre sur l'écart au fond sonore quand il existe : c'est lui qui alimente la force du son
+    source = _op('son_ecart') or _op('son_niveau')
+    etat['niveau'].append(abs(float(source[0].eval())))
     etat['force'].append(float(_op('son_force')[0].eval()))
     etat['fleurs'].append(float(_op('StreamDiffusionTD').par.Promptdict2weight.eval()))
     if t < DUREE:

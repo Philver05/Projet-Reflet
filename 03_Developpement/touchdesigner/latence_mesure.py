@@ -31,7 +31,16 @@ def echantillonner():
         rapport()
 
 
+def nettoyer():
+    # Chaque TOP to CHOP relit une image de la carte graphique à chaque image : une fois la mesure finie, on les retire
+    for nom in ('mesure_sd', 'mesure_sd_analyse', 'mesure_sd_selection', 'mesure_vegetation', 'mesure_vegetation_analyse'):
+        noeud = _op(nom)
+        if noeud is not None:
+            noeud.destroy()
+
+
 def rapport():
+    nettoyer()
     t = np.array(etat['t'])
     mouvement = np.array(etat['mouvement'])
     vegetation = np.array(etat['vegetation'])

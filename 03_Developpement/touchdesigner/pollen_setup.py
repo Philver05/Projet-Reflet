@@ -197,7 +197,8 @@ eclat.inputConnectors[1].connect(lueur)
 regler(eclat, 'operand', 'add')
 
 sortie = obtenir('sortie', compositeTOP)
-sortie.inputConnectors[0].connect(comp)
+# Si halo_setup.py a tourné, la végétation lumineuse passe sous le pollen au lieu de comp2 brut
+sortie.inputConnectors[0].connect(op('/project1/halo') or comp)
 sortie.inputConnectors[1].connect(eclat)
 regler(sortie, 'operand', 'add')
 regler(fenetre, 'winop', 'sortie')

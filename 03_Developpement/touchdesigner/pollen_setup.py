@@ -90,6 +90,14 @@ def shader(nom, entrees, definitions, corps):
     return noeud, code
 
 
+def taille_projection():
+    """Taille native de l'écran où s'ouvre window1 (le projecteur), lue dans monitors."""
+    fenetre_sortie = op('/project1/window1')
+    ecran = int(fenetre_sortie.par.display.eval()) if getattr(fenetre_sortie.par, 'display', None) is not None else 0
+    moniteur = monitors[ecran] if ecran < len(monitors) else monitors[0]
+    return int(moniteur.width), int(moniteur.height)
+
+
 for nom in ANCIENS:
     ancien = op('/project1/' + nom)
     if ancien:
@@ -233,6 +241,12 @@ void main()
     fragColor = TDOutputSwizzle(vec4(couleur * etat.x * lumiere + petales + champ, 1.0));
 }
 ''')
+
+# Les spores sont dessinées à la taille du projecteur : elles restent nettes, quelle que soit la taille de la caméra
+largeur, hauteur = taille_projection()
+regler(pollen, 'outputresolution', 'custom')
+regler(pollen, 'resolutionw', largeur)
+regler(pollen, 'resolutionh', hauteur)
 
 lueur = obtenir('pol_lueur', blurTOP)
 lueur.inputConnectors[0].connect(pollen)

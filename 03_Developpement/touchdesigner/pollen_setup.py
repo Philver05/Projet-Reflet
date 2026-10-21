@@ -1,15 +1,14 @@
-import numpy as np
-
-GRAIN = 0.012
-VITESSE = 3.0
-DENSITE = 0.04
-TEINTE = (1.0, 0.85, 0.45)
-INTENSITE = 0.45
-LUEUR = 2
+# Spores bioluminescentes (21 oct) : une spore au plus par cellule d'une grille, deux couches (fines et grosses)
+CELLULES = 26
+DENSITE = 0.35
+DERIVE = 0.15
+TEINTE = (0.35, 1.0, 0.85)
+INTENSITE = 1.1
+LUEUR = 3
 DECLIN = 0.96
 DISPARITION = 0.5
 ECLAT_FLEURS = 1.6
-ROSE = (1.0, 0.45, 0.7)
+ROSE = (1.0, 0.3, 0.8)
 ENVOL = 0.9
 
 reseau = op('/project1')
@@ -26,7 +25,8 @@ manquants = []
 
 ANCIENS = ('pol_frais', 'pol_declin', 'pol_declin_k', 'pol_base', 'pol_avec_graine', 'pol_points',
            'pol_inverse', 'pol_blanc', 'pol_couleur', 'pol_dore', 'pol_fleurs_vives', 'pol_fleurs_k',
-           'pol_vers_fleur', 'pol_melange', 'pol_teinte', 'pol_lumiere', 'pol_contenu', 'pol_contenu_flou')
+           'pol_vers_fleur', 'pol_melange', 'pol_teinte', 'pol_lumiere', 'pol_contenu', 'pol_contenu_flou',
+           'pol_scintille', 'pol_seuil')
 
 
 def obtenir(nom, type_op):
@@ -94,22 +94,14 @@ if graine is None:
     for canal, valeur in zip(('colorr', 'colorg', 'colorb', 'alpha'), (0, 0, 0, 1)):
         regler(graine, canal, valeur)
 
-scintille = obtenir('pol_scintille', noiseTOP)
-regler(scintille, 'outputresolution', 'custom')
-regler(scintille, 'resolutionw', expr=f"op('{source.path}').width")
-regler(scintille, 'resolutionh', expr=f"op('{source.path}').height")
-regler(scintille, 'mono', True)
-regler(scintille, 'period', GRAIN)
-regler(scintille, 'tz', expr=f"absTime.seconds * {VITESSE}")
-
-# Le seuil est calé sur la distribution réelle du bruit : seuls les DENSITE % de pixels les plus clairs deviennent des grains
-scintille.cook(force=True)
-SEUIL_BAS = float(np.quantile(scintille.numpyArray()[..., 0], 1.0 - DENSITE))
-SEUIL_HAUT = min(SEUIL_BAS + 0.05, 1.0)
-seuil = obtenir('pol_seuil', levelTOP)
-seuil.inputConnectors[0].connect(scintille)
-regler(seuil, 'inlow', SEUIL_BAS)
-regler(seuil, 'inhigh', SEUIL_HAUT)
+# Le temps entre dans le shader comme une image unie en 32 bits : en 8 bits, il serait arrondi à 1/255
+temps = obtenir('pol_temps', constantTOP)
+regler(temps, 'outputresolution', 'custom')
+regler(temps, 'resolutionw', 8)
+regler(temps, 'resolutionh', 8)
+regler(temps, 'format', 'rgba32float')
+regler(temps, 'colorr', expr='absTime.seconds % 3600')
+regler(temps, 'alpha', 1)
 
 fleurs = obtenir('pol_fleurs', blurTOP)
 fleurs.inputConnectors[0].connect(comp)
@@ -169,21 +161,59 @@ def couleur_glsl(rgb):
     return 'vec3({}, {}, {})'.format(*(float(v) for v in rgb))
 
 
-# Les pétales lisent le même grain une seconde fois, décalé : deux fois plus de points, sans nouveau bruit à calculer
-pollen, code_pollen = shader('pol_pollen', (relais, seuil, fleurs),
-                             {'OR': couleur_glsl(TEINTE), 'ROSE': couleur_glsl(ROSE), 'INTENSITE': float(INTENSITE),
-                              'ECLAT_FLEURS': float(ECLAT_FLEURS), 'ENVOL': float(ENVOL)},
+# Spores à la manière des lucioles : chaque cellule tire au hasard sa présence, sa taille, son orbite et son rythme
+# de scintillement. Les spores ont une position fixe dans l'espace, donc le mouvement les révèle au lieu de les traîner.
+# Les grosses spores, plus lentes, donnent de la profondeur. Les pétales du clap utilisent la couche des grosses spores.
+pollen, code_pollen = shader('pol_pollen', (relais, temps, fleurs),
+                             {'TEINTE': couleur_glsl(TEINTE), 'ROSE': couleur_glsl(ROSE), 'INTENSITE': float(INTENSITE),
+                              'ECLAT_FLEURS': float(ECLAT_FLEURS), 'ENVOL': float(ENVOL), 'CELLULES': float(CELLULES),
+                              'DENSITE': float(DENSITE), 'DERIVE': float(DERIVE)},
                              '''out vec4 fragColor;
+
+vec2 hasard(vec2 p)
+{
+    return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453);
+}
+
+vec2 spores(vec2 uv, float ratio, float cellules, float t, float graine)
+{
+    vec2 p = vec2(uv.x * ratio, uv.y) * cellules + vec2(0.0, t * DERIVE) + graine;
+    vec2 cellule = floor(p);
+    vec2 local = fract(p);
+    vec2 lumiere = vec2(0.0);
+    for (int j = -1; j <= 1; j++)
+    {
+        for (int i = -1; i <= 1; i++)
+        {
+            vec2 voisine = cellule + vec2(i, j);
+            vec2 h = hasard(voisine);
+            vec2 h2 = hasard(voisine + 17.3);
+            if (h2.x > DENSITE) continue;
+            vec2 centre = vec2(i, j) + 0.5 + 0.3 * sin(t * (0.4 + 0.6 * h) + 6.2831 * h.yx);
+            float rayon = mix(0.08, 0.22, h2.y);
+            float d = length(local - centre);
+            float rythme = 0.55 + 0.45 * sin(t * (1.5 + 2.5 * h.x) + 6.2831 * h.y);
+            lumiere.x += rythme * exp(-d * d / (rayon * rayon));
+            lumiere.y += rythme * (1.0 - smoothstep(0.0, rayon * 0.35, d));
+        }
+    }
+    return lumiere;
+}
+
 void main()
 {
     vec2 uv = vUV.st;
     vec3 etat = texture(sTD2DInputs[0], uv).rgb;
-    float grain = clamp(texture(sTD2DInputs[1], uv).r, 0.0, 1.0);
-    float grain_decale = clamp(texture(sTD2DInputs[1], fract(uv + vec2(0.37, 0.61))).r, 0.0, 1.0);
+    float t = texture(sTD2DInputs[1], vec2(0.5)).r;
     vec3 fleur = texture(sTD2DInputs[2], uv).rgb;
-    vec3 couleur = mix(OR, fleur * ECLAT_FLEURS, etat.y) * INTENSITE;
-    vec3 petales = ROSE * etat.z * max(grain, grain_decale) * ENVOL;
-    fragColor = TDOutputSwizzle(vec4(couleur * etat.x * grain + petales, 1.0));
+    ivec2 taille = textureSize(sTD2DInputs[0], 0);
+    float ratio = float(taille.x) / float(taille.y);
+    vec2 fines = spores(uv, ratio, CELLULES, t, 0.0);
+    vec2 grosses = spores(uv, ratio, CELLULES * 0.45, t * 0.7, 41.0);
+    float lumiere = 0.7 * fines.x + 1.0 * fines.y + 0.9 * grosses.x + 0.8 * grosses.y;
+    vec3 couleur = mix(TEINTE, fleur * ECLAT_FLEURS, etat.y) * INTENSITE;
+    vec3 petales = ROSE * etat.z * (grosses.x + grosses.y) * ENVOL;
+    fragColor = TDOutputSwizzle(vec4(couleur * etat.x * lumiere + petales, 1.0));
 }
 ''')
 
@@ -203,7 +233,7 @@ sortie.inputConnectors[1].connect(eclat)
 regler(sortie, 'operand', 'add')
 regler(fenetre, 'winop', 'sortie')
 
-rangee1 = (scintille, seuil, retour, trace, son, entrees, relais, pollen, lueur, eclat)
+rangee1 = (temps, retour, trace, son, entrees, relais, pollen, lueur, eclat)
 rangee2 = (fleurs, code_trace, code_entrees, code_relais, code_pollen)
 for i, noeud in enumerate(rangee1):
     noeud.nodeX = comp.nodeX + 150 * i
@@ -217,12 +247,11 @@ sortie.nodeY = comp.nodeY
 for noeud in (trace, entrees, relais, pollen):
     noeud.cook(force=True)
     print('Shader', noeud.name, ':', noeud.errors() or noeud.warnings() or 'compilé sans erreur')
-seuil.cook(force=True)
-grains_allumes = float((seuil.numpyArray()[..., 0] > 0.5).mean())
-print(f'Grain : seuil {SEUIL_BAS:.3f}-{SEUIL_HAUT:.3f}, {grains_allumes:.1%} des pixels allumés (cible {DENSITE:.0%})')
+temps.cook(force=True)
+print(f'Spores : {CELLULES} cellules sur la hauteur, {DENSITE:.0%} occupées, temps lu dans la texture : {float(temps.numpyArray()[0, 0, 0]):.2f} s')
 print('Moyennes :', moyenne('pol_trace'), ',', moyenne('revele'), ',', moyenne('pol_pollen'))
 attendu = [(trace, (source, retour)), (entrees, (graine, son)), (relais, (trace, revele, entrees)),
-           (pollen, (relais, seuil, fleurs))]
+           (pollen, (relais, temps, fleurs))]
 ordre_correct = all([e.name for e in noeud.inputs] == [n.name for n in entrees] for noeud, entrees in attendu)
 print('Ordre des entrées des shaders :', 'correct' if ordre_correct else 'INCORRECT')
 if not ordre_correct:

@@ -56,6 +56,11 @@ regler(affiche, 'outputresolution', 'useinput')
 regler(affiche, 'format', 'rgba16float')
 affiche.inputConnectors[0].connect(revele)
 comp.inputConnectors[1].connect(affiche)
+# Un Composite TOP prend la taille de sa dernière entrée : sans ceci, comp2 prenait la taille de revele_affiche
+regler(comp, 'outputresolution', 'custom')
+for nom, dimension in (('resolutionw', 'width'), ('resolutionh', 'height')):
+    getattr(comp.par, nom).expr = f"op('/project1/StreamDiffusionTD/out1').{dimension}"
+    getattr(comp.par, nom).mode = ParMode.EXPRESSION
 
 affiche.nodeX = revele.nodeX + 150
 affiche.nodeY = revele.nodeY

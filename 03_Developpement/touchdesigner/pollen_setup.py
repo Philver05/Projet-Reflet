@@ -95,7 +95,9 @@ def taille_projection():
     fenetre_sortie = op('/project1/window1')
     ecran = int(fenetre_sortie.par.display.eval()) if getattr(fenetre_sortie.par, 'display', None) is not None else 0
     moniteur = monitors[ecran] if ecran < len(monitors) else monitors[0]
-    return int(moniteur.width), int(moniteur.height)
+    # Licence Non-Commercial de TouchDesigner : 1280 pixels au plus par côté, proportions gardées
+    echelle = min(1.0, 1280 / max(moniteur.width, moniteur.height))
+    return int(moniteur.width * echelle), int(moniteur.height * echelle)
 
 
 for nom in ANCIENS:
@@ -263,6 +265,11 @@ sortie.inputConnectors[0].connect(op('/project1/halo') or comp)
 sortie.inputConnectors[1].connect(eclat)
 regler(sortie, 'operand', 'add')
 regler(fenetre, 'winop', 'sortie')
+# Un Composite TOP prend la taille de sa dernière entrée : on fixe celle de pol_eclat et de sortie
+for noeud in (eclat, sortie):
+    regler(noeud, 'outputresolution', 'custom')
+    regler(noeud, 'resolutionw', largeur)
+    regler(noeud, 'resolutionh', hauteur)
 
 rangee1 = (temps, retour, trace, son, entrees, relais, pollen, lueur, eclat)
 rangee2 = (fleurs, code_trace, code_entrees, code_relais, code_pollen)

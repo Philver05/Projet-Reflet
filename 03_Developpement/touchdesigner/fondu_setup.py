@@ -64,6 +64,10 @@ for noeud in (fondu, retour):
     regler(noeud, 'format', 'rgba16float')
 
 comp.inputConnectors[0].connect(fondu)
+# Un Composite TOP prend la taille de sa dernière entrée : comp2 garde explicitement la taille de la génération
+regler(comp, 'outputresolution', 'custom')
+regler(comp, 'resolutionw', expr="op('/project1/StreamDiffusionTD/out1').width")
+regler(comp, 'resolutionh', expr="op('/project1/StreamDiffusionTD/out1').height")
 
 for i, noeud in enumerate((source, retour, fondu, code)):
     noeud.nodeX = comp.nodeX - 600 + 150 * i

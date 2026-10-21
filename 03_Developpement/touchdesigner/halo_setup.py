@@ -36,7 +36,9 @@ def taille_projection():
     fenetre = op('/project1/window1')
     ecran = int(fenetre.par.display.eval()) if getattr(fenetre.par, 'display', None) is not None else 0
     moniteur = monitors[ecran] if ecran < len(monitors) else monitors[0]
-    return int(moniteur.width), int(moniteur.height)
+    # Licence Non-Commercial de TouchDesigner : 1280 pixels au plus par côté, proportions gardées
+    echelle = min(1.0, 1280 / max(moniteur.width, moniteur.height))
+    return int(moniteur.width * echelle), int(moniteur.height * echelle)
 
 
 # Deux flous à des rayons proportionnels à la largeur de l'image : le halo garde la même allure
@@ -79,6 +81,10 @@ for i, entree in enumerate((comp, *flous)):
 
 # Le pollen se pose ensuite par-dessus la végétation lumineuse
 sortie.inputConnectors[0].connect(halo)
+# Un Composite TOP prend la taille de sa dernière entrée : sortie reçoit la taille de projection explicitement
+regler(sortie, 'outputresolution', 'custom')
+regler(sortie, 'resolutionw', largeur)
+regler(sortie, 'resolutionh', hauteur)
 
 for i, noeud in enumerate((*flous, halo, code)):
     noeud.nodeX = comp.nodeX + 150 * i

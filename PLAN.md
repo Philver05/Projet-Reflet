@@ -57,7 +57,7 @@ Le clap reste seulement s'il fonctionne simplement en séance, avec un interrupt
 
 ### A. Valider l'existant (21 octobre)
 
-- [ ] Lancer `son_setup.py`, tester le clap, puis le garder ou le retirer.
+- [x] Lancer `son_setup.py`, tester le clap, puis le garder ou le retirer. Gardé, validé le 21 octobre.
 - [ ] Décider pour le ControlNet. Recommandation : le laisser désactivé, car le rendu est validé sans lui et la carte de l'école utilise déjà 9,8 Go sur 12.
 - [ ] Demander à l'enseignant un local, un projecteur et une fixation en hauteur pour la semaine du 27 octobre, ainsi que le plan de cours.
 - [ ] Sauvegarder le `.toe` et l'envoyer avec `Fin de seance.bat`.
@@ -66,13 +66,15 @@ Le clap reste seulement s'il fonctionne simplement en séance, avec un interrupt
 
 ### B. Installation au sol (22 octobre au 4 novembre), lot critique
 
-- [ ] Préparé à distance : un outil d'alignement entre la caméra et la projection, qui se calibre seul à partir de mires projetées (`alignement_setup.py`).
+- [x] Préparé à distance : un outil d'alignement entre la caméra et la projection, qui se calibre seul à partir de mires projetées (`alignement_setup.py`).
 - [ ] Préparé à distance : le lancement en un clic.
-- [ ] Mardi 27 octobre : tester l'alignement au mur.
+- [x] Tester l'alignement au mur. Fait dès le 21 octobre.
 - [ ] Mercredi 28 ou vendredi 30 octobre : test au sol n° 1 (cadrage, alignement, boucle caméra/projection, lumière ambiante, comparaison des résolutions 512 et 1024).
 - [ ] Semaine du 2 novembre : corrections (filtre infrarouge si une boucle apparaît, résolution retenue) et une séance à deux ou trois personnes.
 
 Prévoir une rallonge USB active de plus de 5 m si la webcam est fixée en hauteur.
+
+La boucle caméra/projection est confirmée depuis le 21 octobre. Au sol, tester d'abord `boucle_setup.py`, puis prévoir une caméra infrarouge avec un filtre passe-infrarouge 850 nm si le masque ne suffit pas.
 
 **Terminé quand** la végétation apparaît sous les pieds, sans boucle, avec une fluidité jugée acceptable.
 

@@ -29,6 +29,9 @@ Pipeline de production, entièrement dans TouchDesigner :
 Webcam
   │
   ▼
+Alignement : la caméra est redressée dans l'espace du projecteur (homographie)  → aligne
+  │
+  ▼
 Extraction du mouvement : soustraction d'images décalées + traînée (feedback)   → MotionMask
   │
   ▼
@@ -38,11 +41,11 @@ Formes organiques : flou, seuil                                                 
   ▼                                              │
 Mode invitation : + graine fantôme quand la scène est vide                       → inv_forme
   │                                              │
-  ├─► × bruit coloré ─► StreamDiffusionTD ◄──────┘ poids de 3 prompts : feuilles / bourgeons / fleurs
-  │                        │
-  ├─► Masque de révélation lent ─► × (gain + gamma d'affichage)                   → comp2
-  │                                              │
-  └─► Pollen instantané (3 shaders GLSL) ────────┴─► +                            → sortie
+  ├─► × palette fixe (énergie) ─► StreamDiffusionTD ◄─┘ poids de 3 prompts : lichen / mycélium / fleurs
+  │                                   │ fondu entre deux images
+  ├─► Masque de révélation (apparition rapide, mort lente) ─► × gain + gamma     → comp2
+  │                                                         │ halo lumineux
+  └─► Spores bioluminescentes (shaders GLSL) ───────────────┴─► +                → sortie (1280×720)
                                                     │
                                                     ▼
                                         Window COMP → Projecteur
@@ -65,10 +68,13 @@ SDXL-Turbo a d'abord été testé pour StreamDiffusionTD (qualité visuelle jug�
 - Masquage : la génération IA reste confinée à la zone réellement parcourue, pas appliquée à l'image entière
 - Bruit procédural composé sur la traînée avant diffusion, pour une texture plus détaillée
 - **L'énergie fait fleurir** : la quantité de mouvement fait évoluer la végétation de feuilles en bourgeons puis en fleurs, par un mélange de trois prompts pondérés en temps réel
-- **Formes organiques** : la traînée est arrondie en blobs (flou + seuil) et remplie de bruit coloré avant la génération, d'après la chaîne d'effets de la vidéo de référence
-- **Révélation lente** : la végétation apparaît progressivement et meurt doucement après le passage, au lieu de s'éteindre d'un coup
+- **Direction bioluminescente** : du lichen turquoise au calme, un réseau de mycélium lumineux, puis des fleurs néon cyan et magenta, vus du dessus sur fond noir. Un halo fait rayonner la végétation sur le sol noir
+- **Formes organiques** : la traînée est arrondie en blobs (flou + seuil), puis remplie d'une palette douce et fixe avant la génération : turquoise au calme, de plus en plus magenta avec l'énergie
+- **Apparition immédiate, mort lente** : la végétation apparaît dès le geste et meurt doucement après le passage, au lieu de s'éteindre d'un coup
 - **Mode invitation** : quand la scène reste vide, une graine fantôme apparaît en environ 4 secondes, erre lentement et laisse un sentier de végétation. Elle s'efface en une demi-seconde dès qu'une personne entre dans le champ
-- **Pollen instantané** : des grains dorés scintillent sous les pas dès la première image, à la cadence de TouchDesigner (une vingtaine d'images par seconde à l'école), avant que l'IA ait fini de générer (2,6 FPS). Ils s'éteignent pendant que la plante se dévoile et prennent sa couleur au passage
+- **Spores bioluminescentes** : des orbes cyan de tailles variées, inspirées des lucioles, s'allument sous les pas dès la première image, avant que l'IA ait fini de générer. Elles s'éteignent pendant que la plante se dévoile. Salle vide, un champ de spores discret dérive sur tout le sol pour inviter les passants
+- **Applaudir** : un clap fait éclore les fleurs et soulève des spores magenta sur la végétation déjà visible
+- **Alignement par mires** : le projecteur affiche quatre mires, et le script calcule seul la correspondance entre la caméra et la projection, pour que la végétation pousse sous les pieds
 - **Affichage plus franc** : le masque de révélation reçoit un gain calé sur la mesure réelle et un gamma, pour que les fleurs gardent leur éclat sans que la mort lente raccourcisse
 - **Démarrage automatique** : le stream se lance seul 8 secondes après l'ouverture du projet
 - Ancrage de style (vue du dessus, pétales détaillés, fond noir) pour une cohérence visuelle d'une génération à l'autre
@@ -122,11 +128,15 @@ Au départ, je voulais reproduire le principe de [La Serre des mondes](https://m
 
 **Caler les seuils sur la mesure plutôt que les deviner.** Deux réglages visuels sont calculés à partir des données réelles au lancement du script. La densité du pollen vient d'un quantile du bruit (seuls 4 % des pixels deviennent des grains, mesuré à 3,9 %). L'éclat des fleurs vient du 90e centile du masque de révélation dans la zone active : la mesure de l'école donnait une médiane de 0,20, donc les fleurs s'affichaient à un cinquième de leur éclat. Un gain calé sur ce centile, suivi d'un gamma, ramène la partie dense de la zone à pleine luminosité. Le 0 reste à 0, donc la mort lente se termine au même moment.
 
+**Fixer la taille de chaque image au lieu de compter sur l'héritage.** Le 21 octobre, un rapport des tailles affiché par script a montré que l'IA recevait la silhouette en 256×256 depuis deux semaines, et que la végétation était affichée dans la même taille. Un Composite TOP prend la taille de sa dernière entrée, et non de la première, et un GLSL TOP créé par script sort en 256×256 par défaut. Une seule entrée de la mauvaise taille, en bout de chaîne, suffisait donc à tout réduire sans aucune erreur. Chaque maillon a maintenant une taille explicite, et le script `tailles_setup.py` affiche toute la chaîne d'un coup d'œil.
+
+**Prouver une boucle avant de la corriger.** Les générations qui s'empilaient venaient de la caméra, qui filmait la projection : chaque changement projeté comptait comme du mouvement. Avant d'écrire un correctif, un test d'une minute a tranché : objectif du projecteur couvert, la végétation se calmait. Le masque logiciel (`boucle_setup.py`) ignore le mouvement là où la projection vient de changer. Pour l'installation au sol, la solution robuste reste matérielle : une caméra infrarouge derrière un filtre passe-infrarouge, comme dans la référence.
+
 D'autres décisions du même genre sont documentées au fil du projet dans [ROADMAP.md](ROADMAP.md) et [04_Documentation/Lecons-apprises.md](04_Documentation/Lecons-apprises.md).
 
 ## Installation
 
-Le projet TouchDesigner se trouve dans [`03_Developpement/touchdesigner/reflet.toe`](03_Developpement/touchdesigner/reflet.toe). Après l'avoir ouvert, il faut pointer les dossiers d'installation de StreamDiffusionTD (onglet Install) vers ceux de la machine, puis lancer dans le Textport, dans cet ordre, `energie_setup.py`, `revele_setup.py`, `organique_setup.py`, `invitation_setup.py`, `pollen_setup.py`, `affichage_setup.py` et `demarrage_setup.py`. Ces scripts posent les derniers réglages, même si le `.toe` versionné est un peu plus ancien. Chaque ligne collée dans le Textport doit commencer directement par `exec`, sans espace devant, sinon Python répond `IndentationError`.
+Le projet TouchDesigner se trouve dans [`03_Developpement/touchdesigner/reflet.toe`](03_Developpement/touchdesigner/reflet.toe). Après l'avoir ouvert, il faut pointer les dossiers d'installation de StreamDiffusionTD (onglet Install) vers ceux de la machine, puis lancer dans le Textport, dans cet ordre, `energie_setup.py`, `revele_setup.py`, `organique_setup.py`, `invitation_setup.py`, `entree_setup.py`, `apparition_setup.py`, `affichage_setup.py`, `fondu_setup.py`, `halo_setup.py`, `son_setup.py` (qui reconstruit aussi les spores), `alignement_setup.py`, `tailles_setup.py`, `vitesse_setup.py` et `demarrage_setup.py`. Ces scripts posent les derniers réglages, même si le `.toe` versionné est un peu plus ancien. Les valeurs validées au mur et leur raison sont dans [04_Documentation/Reglages-valides.md](04_Documentation/Reglages-valides.md), et l'étiquette Git `mur-21-oct` retrouve exactement cette version. Chaque ligne collée dans le Textport doit commencer directement par `exec`, sans espace devant, sinon Python répond `IndentationError`.
 
 ### Installer le projet sur une nouvelle machine
 

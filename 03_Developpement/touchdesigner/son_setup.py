@@ -1,6 +1,7 @@
 # Détection par la forme du son (21 oct) : un clap est bref et riche en aigus, une voix ou une musique monte plus
 # lentement et reste plus grave. On garde les aigus, puis on compare chaque pic au fond sonore des dernières secondes.
-COUPURE = 1500
+# 10 000 Hz : valeur active lors du test en classe du 21 oct (claps 116 fois au-dessus du bruit, voix presque ignorées)
+COUPURE = 10000
 FOND = 1.5
 FACTEUR = 1.5
 SEUIL_BAS = 0.02
@@ -69,14 +70,16 @@ if filtre is not None and filtre.isMenu:
     if passe_haut:
         filtre.val = passe_haut
         reglage_filtre = passe_haut
-# Plusieurs paramètres ont « cutoff » dans leur libellé (dont un menu d'unités) : on garde le premier qui est un nombre
+# Trois paramètres ont « cutoff » dans leur libellé : le menu des unités, une valeur en 10^x et la valeur en Hz.
+# Avec les unités en fréquence, c'est « Filter Cutoff (Hz) » qui agit : on le choisit en priorité
 candidats = [par for par in aigus.pars() if 'cutoff' in par.label.lower()]
 unites = next((par for par in candidats if par.isMenu), None)
 if unites is not None:
     hertz = next((n for n, e in zip(unites.menuNames, unites.menuLabels) if 'hz' in e.lower() or 'freq' in e.lower()), None)
     if hertz:
         unites.val = hertz
-coupure = next((par for par in candidats if par.isNumber and 'log' not in par.label.lower()), None)
+en_hertz = [par for par in candidats if par.isNumber and '(hz)' in par.label.lower()]
+coupure = next(iter(en_hertz), None) or next((par for par in candidats if par.isNumber and 'log' not in par.label.lower()), None)
 if coupure is not None:
     coupure.val = COUPURE
     reglage_filtre += f', {coupure.label} = {coupure.eval()}'

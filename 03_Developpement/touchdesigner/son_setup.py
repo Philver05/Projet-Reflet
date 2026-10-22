@@ -69,10 +69,20 @@ if filtre is not None and filtre.isMenu:
     if passe_haut:
         filtre.val = passe_haut
         reglage_filtre = passe_haut
-coupure = par_par_libelle(aigus, 'cutoff', exclure='log')
+# Plusieurs paramètres ont « cutoff » dans leur libellé (dont un menu d'unités) : on garde le premier qui est un nombre
+candidats = [par for par in aigus.pars() if 'cutoff' in par.label.lower()]
+unites = next((par for par in candidats if par.isMenu), None)
+if unites is not None:
+    hertz = next((n for n, e in zip(unites.menuNames, unites.menuLabels) if 'hz' in e.lower() or 'freq' in e.lower()), None)
+    if hertz:
+        unites.val = hertz
+coupure = next((par for par in candidats if par.isNumber and 'log' not in par.label.lower()), None)
 if coupure is not None:
     coupure.val = COUPURE
-    reglage_filtre += f', coupure {coupure.eval()}'
+    reglage_filtre += f', {coupure.label} = {coupure.eval()}'
+else:
+    reglage_filtre += ', coupure non réglée'
+print('Paramètres « cutoff » du filtre :', [(par.label, par.eval()) for par in candidats])
 
 # Un clap dure une dizaine de millisecondes : le pic de l'échantillon le capte, une moyenne l'écraserait
 niveau = obtenir('son_niveau', analyzeCHOP)

@@ -56,11 +56,13 @@ def rapport():
     if force[silence].max() > 0.1:
         print('Avant recalage, le bruit de la salle déclenchait déjà la force du son : faux déclenchements.')
 
-    if pic < 2 * bruit + 0.02:
-        print('Claps trop faibles face au bruit : applaudir plus fort ou plus près du micro. Seuils inchangés.')
+    # Critère relatif : l'écart au fond sonore est petit en valeur absolue (0,01 à 0,05), seul le rapport au bruit compte
+    if pic < 3 * bruit or pic < 0.003:
+        print(f'Claps trop faibles face au bruit (pic {pic / max(bruit, 1e-6):.1f} fois le bruit) : applaudir plus fort ou plus près du micro. Seuils inchangés.')
         return
-    # Seuil bas juste au-dessus du bruit mesuré, seuil haut à 60 % du chemin vers le pic : un clap normal atteint 1
-    bas = bruit * 1.3 + 0.01
+    print(f'Les claps dépassent le bruit de {pic / max(bruit, 1e-6):.0f} fois.')
+    # Seuil bas au-dessus du bruit (et à 10 % du pic au moins), seuil haut à 60 % du chemin vers le pic : un clap normal atteint 1
+    bas = max(2 * bruit, 0.1 * pic)
     haut = bas + 0.6 * (pic - bas)
     force_op = _op('son_force')
     force_op.par.fromrange1 = bas

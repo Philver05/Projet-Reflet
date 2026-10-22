@@ -1,7 +1,8 @@
 # Le masque de révélation (Cross TOP à 0,04 vers la nouvelle forme) montait aussi lentement qu'il redescendait :
 # mesuré à l'école, la végétation mettait 4,9 s à atteindre 80 % de son éclat. Ce shader garde la mort lente
 # (DESCENTE = 0,04 par image, comme avant) mais fait apparaître 5 fois plus vite (MONTEE = 0,2 : 80 % en ~7 images).
-MONTEE = globals().get('MONTEE', 0.2)
+# 1.0 (apparition instantanée) : valeur choisie par Philippe et validée au mur le 21 oct
+MONTEE = globals().get('MONTEE', 1.0)
 DESCENTE = 0.04
 
 reseau = op('/project1')

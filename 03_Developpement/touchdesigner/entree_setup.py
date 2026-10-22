@@ -3,7 +3,8 @@
 # - un bruit animé dans le temps : même sans mouvement, l'entrée changeait à chaque image et l'IA redessinait tout.
 # La palette est maintenant douce, aux couleurs de la direction bioluminescente, et FIXE : elle est comme posée au sol
 # et seul le mouvement la révèle. Mesuré sur le laptop : instabilité entre deux images divisée par deux.
-TINDEX = globals().get('TINDEX', 11)
+# 13 : valeur validée au mur le 21 oct (étiquette mur-21-oct). 11 donne plus de détails, mais moins stables.
+TINDEX = globals().get('TINDEX', 13)
 ECHELLE = 10
 CYAN = (0.1, 0.9, 0.8)
 MAGENTA = (0.85, 0.15, 0.75)

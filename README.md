@@ -10,7 +10,7 @@
 <p align="center">
   <img src="04_Documentation/rendu/reflet-test-mur.gif" width="360" alt="Test au mur : une tige fleurie générée par IA pousse là où la personne bouge">
   <img src="04_Documentation/rendu/reflet-mort-lente.gif" width="360" alt="Test au mur : une fougère reste après le départ de la personne puis s'efface lentement">
-  <br><em>Tests en projection murale, avant le passage au sol. À gauche, des fleurs poussent là où la personne bouge. À droite, la fougère reste après son départ, puis s'efface lentement.</em>
+  <br><em>Tests en projection murale du 2 octobre, avec la première direction visuelle. À gauche, des fleurs poussent là où la personne bouge. À droite, la fougère reste après son départ, puis s'efface lentement. La direction bioluminescente actuelle est présentée dans la section « Exploration visuelle ».</em>
 </p>
 
 TP de spécialisation multimédia, Cégep de Matane, remise le 28 novembre 2026. Une installation de projection interactive : là où une personne marche, des feuilles et des fleurs poussent sous ses pas, générées image par image par un modèle de diffusion, à partir de la trace laissée par son mouvement.
@@ -81,6 +81,26 @@ SDXL-Turbo a d'abord été testé pour StreamDiffusionTD (qualité visuelle jug�
 - Sortie projecteur via TouchDesigner (Window COMP, écran étendu)
 - Réglages posés par scripts Python exécutés dans le Textport ([`03_Developpement/touchdesigner/`](03_Developpement/touchdesigner/)), pour reproduire la configuration d'une machine à l'autre
 
+## Exploration visuelle
+
+Le 21 octobre, la direction visuelle a été choisie sur des images générées par le vrai modèle, et non sur des descriptions. [`apercu_directions.py`](03_Developpement/python/apercu_directions.py) génère sur le laptop chaque piste en trois stades (calme, moyen, intense), sur une entrée qui imite la trace d'un visiteur, avec le même masquage qu'à la projection.
+
+<p align="center">
+  <img src="04_Documentation/exploration-visuelle/planche-directions.jpg" width="520" alt="Planche de quatre directions visuelles en trois stades : tapis de pétales, bassin de nénuphars, sous-bois bioluminescent, herbier cyanotype">
+  <br><em>Les quatre pistes comparées à l'existant. Philippe a choisi le sous-bois bioluminescent.</em>
+</p>
+
+Chaque réglage visuel a ensuite été testé de la même façon, avant d'être appliqué à l'école :
+
+| Essai | Ce qu'il a montré |
+|---|---|
+| [Halo avant et après](04_Documentation/exploration-visuelle/halo-avant-apres.jpg) | La végétation rayonne sur le sol noir sans blanchir les détails |
+| [Pollen contre spores](04_Documentation/exploration-visuelle/pollen-avant-apres.gif) | Des orbes de tailles variées remplacent une poussière de pixels |
+| [Champ ambiant](04_Documentation/exploration-visuelle/champ-ambiant.gif) | Salle vide, un ciel de spores invite les passants ; un visiteur les fait s'allumer autour de lui |
+| [Débruitage](04_Documentation/exploration-visuelle/debruitage-t-index.jpg) | À `t_index 1`, l'IA ignore la trace ; au-delà de 20, elle recopie l'entrée |
+| [Stabilité de l'entrée](04_Documentation/exploration-visuelle/entree-palette-stabilite.jpg) | Une palette douce et fixe divise par deux l'écart entre deux images successives |
+| [Palette et détail](04_Documentation/exploration-visuelle/palette-energie-detail.jpg) | La palette bascule vers le magenta avec l'énergie ; un débruitage plus bas donne de vraies fleurs |
+
 ## Référence et inspiration
 
 Au départ, je voulais reproduire le principe de [La Serre des mondes](https://momentfactory.com/fr/products/la-serre-des-mondes-au-futuroscope), une installation de Moment Factory au Futuroscope : une expérience immersive qui réagit à la présence du public. En cours de route, je suis tombé sur une vidéo de **The Media Workshop** qui présente leur installation « Market Hall », une projection au sol où de la végétation générée par IA pousse sous les pas des visiteurs ([publication Instagram](https://www.instagram.com/p/DY7ZWd3IOhh/)). Cette vidéo m'a beaucoup inspiré et m'a beaucoup aidé dans mon travail, et elle est devenue la référence de résultat visée par le projet. Mon analyse détaillée, avec des captures commentées et créditées, se trouve dans [04_Documentation/Reference-Video.md](04_Documentation/Reference-Video.md).
@@ -136,7 +156,7 @@ D'autres décisions du même genre sont documentées au fil du projet dans [ROAD
 
 ## Installation
 
-Le projet TouchDesigner se trouve dans [`03_Developpement/touchdesigner/reflet.toe`](03_Developpement/touchdesigner/reflet.toe). Après l'avoir ouvert, il faut pointer les dossiers d'installation de StreamDiffusionTD (onglet Install) vers ceux de la machine, puis lancer dans le Textport, dans cet ordre, `energie_setup.py`, `revele_setup.py`, `organique_setup.py`, `invitation_setup.py`, `entree_setup.py`, `apparition_setup.py`, `affichage_setup.py`, `fondu_setup.py`, `halo_setup.py`, `son_setup.py` (qui reconstruit aussi les spores), `alignement_setup.py`, `tailles_setup.py`, `vitesse_setup.py` et `demarrage_setup.py`. Ces scripts posent les derniers réglages, même si le `.toe` versionné est un peu plus ancien. Les valeurs validées au mur et leur raison sont dans [04_Documentation/Reglages-valides.md](04_Documentation/Reglages-valides.md), et l'étiquette Git `mur-21-oct` retrouve exactement cette version. Chaque ligne collée dans le Textport doit commencer directement par `exec`, sans espace devant, sinon Python répond `IndentationError`.
+Le projet TouchDesigner se trouve dans [`03_Developpement/touchdesigner/reflet.toe`](03_Developpement/touchdesigner/reflet.toe). Après l'avoir ouvert, il faut pointer les dossiers d'installation de StreamDiffusionTD (onglet Install) vers ceux de la machine, puis lancer dans le Textport, dans cet ordre, `energie_setup.py`, `revele_setup.py`, `organique_setup.py`, `invitation_setup.py`, `entree_setup.py`, `apparition_setup.py`, `affichage_setup.py`, `fondu_setup.py`, `halo_setup.py`, `son_setup.py` (qui reconstruit aussi les spores), `alignement_setup.py`, `tailles_setup.py`, `vitesse_setup.py` et `demarrage_setup.py`. Ces scripts posent les derniers réglages, même si le `.toe` versionné est un peu plus ancien. Les valeurs validées au mur et leur raison sont dans [04_Documentation/Reglages-valides.md](04_Documentation/Reglages-valides.md), et l'étiquette Git `mur-21-oct-soir` retrouve exactement la version de référence. Chaque ligne collée dans le Textport doit commencer directement par `exec`, sans espace devant, sinon Python répond `IndentationError`.
 
 ### Installer le projet sur une nouvelle machine
 

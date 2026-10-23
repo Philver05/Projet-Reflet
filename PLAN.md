@@ -49,7 +49,8 @@ Avec 15 séances, le plan garde le sol, la robustesse et la documentation. Ces o
 
 - « la rencontre » (deux silhouettes qui font éclore une fleur rare) ;
 - les SFX et la détection robuste du clap ;
-- le tableau de bord sur l'écran de contrôle et le changement de palette au clavier.
+- le tableau de bord sur l'écran de contrôle et le changement de palette au clavier ;
+- une version web en p5.js, sans IA : webcam, traînée, végétation dessinée par code, spores et clap au micro (2 à 3 séances, utile au portfolio).
 
 Le clap reste seulement s'il fonctionne simplement en séance, avec un interrupteur pour le couper. Si l'installation au sol est validée avant le 4 novembre, une option peut revenir.
 

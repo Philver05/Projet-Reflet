@@ -157,6 +157,8 @@ def capturer(i):
 
 def terminer():
     _op('window1').par.winop = etat['fenetre'] or 'sortie'
+    # Les 4 captures (réduites par blocs, quelques Ko) partent avec Fin de seance.bat : un échec s'analyse hors de l'école
+    np.savez(project.folder + '/calibrage_captures.npz', **etat['captures'])
     try:
         H, coins, couverture, orientation, contraste = calibrer(etat['captures'])
     except ValueError as erreur:

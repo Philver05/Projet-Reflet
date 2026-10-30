@@ -13,7 +13,7 @@ Version validée au mur par Philippe le 21 octobre 2026, sur le PC de l'école, 
 | Modèle | `stabilityai/sd-turbo`, TensorRT | | 6 fois plus rapide que SDXL-Turbo pour une qualité jugée équivalente |
 | Résolution | 768×640 | `resolution_setup.py` | Compromis entre détail et fluidité. L'affichage reste en 1280×720 |
 | Débruitage (`t_index`) | 13 sur 50 | `entree_setup.py` | À 1, l'IA ignorait l'entrée. À 13, la végétation suit la trace et reste stable. 11 a été essayé : plus détaillé, moins stable |
-| Cohérence V2V | active | `vitesse_setup.py` | Garde les formes d'une image à l'autre |
+| Cohérence V2V | active, mémoire de 4 images (2 avant le 28 oct.) | `vitesse_setup.py` | Garde les formes d'une image à l'autre. 4 calme les fleurs, validé le 28 oct. |
 | Débogage du serveur | coupé | `vitesse_setup.py` | Évite une journalisation à chaque image |
 | ControlNet | désactivé | | Le rendu est validé sans lui, et il coûterait de la mémoire et des images par seconde |
 | Prompts | lichen, mycélium, fleurs néon aux pétales veinés et étamines fines | `energie_setup.py` | Direction « sous-bois bioluminescent », choisie sur la planche d'exploration. Prompt détaillé validé à l'œil |
@@ -35,6 +35,7 @@ Version validée au mur par Philippe le 21 octobre 2026, sur le PC de l'école, 
 | Réglage | Valeur | Script |
 |---|---|---|
 | Fondu entre deux images de l'IA | 25 % par image de TouchDesigner | `fondu_setup.py` |
+| Gel des fleurs déjà poussées | accueil 0,02-0,12, mémoire 0,95 par image, renouveau 2 % (validé le 30 oct.) | `gel_setup.py` |
 | Halo | proche 0,5, large 0,8, mode screen | `halo_setup.py` |
 | Spores | 26 cellules, 35 % occupées, cyan, pétales magenta au clap | `pollen_setup.py` |
 | Champ ambiant | 0,12 avec du monde, 0,47 salle vide | `pollen_setup.py` |

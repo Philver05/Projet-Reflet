@@ -29,7 +29,7 @@ Aucun réglage de l'IA (mémoire, fondu, débruitage) ne crée ces trois propri�
 
 ## La solution recommandée : B + C + D, dans cet ordre
 
-**Étape 1, le gel (B).** Un shader garde l'image affichée en mémoire (Feedback TOP). Il n'accepte une nouvelle image de l'IA que là où le masque `revele` vient de monter, donc là où il y a du mouvement récent. Ailleurs, les fleurs restent identiques, avec un renouvellement très lent (environ 2 % par image) pour qu'elles gardent un peu de vie. La mort lente actuelle ne change pas. *Effet : les fleurs tiennent, le sentier se dessine derrière la personne.*
+**Étape 1, le gel (B). Validée par Philippe le 30 octobre (« c'est bien en vrai »), `gel_setup.py`.** Un shader garde l'image affichée en mémoire (Feedback TOP). Il n'accepte une nouvelle image de l'IA que là où le masque `revele` vient de monter, donc là où il y a du mouvement récent. Ailleurs, les fleurs restent identiques, avec un renouvellement très lent (environ 2 % par image) pour qu'elles gardent un peu de vie. La mort lente actuelle ne change pas. *Effet : les fleurs tiennent, le sentier se dessine derrière la personne.*
 
 **Étape 2, le front (C).** Le masque de révélation ne s'allume plus d'un bloc. Il part du mouvement et s'étend en une à deux secondes, par une dilatation dans une boucle de Feedback, freinée par un bruit fixe. Le bord avance alors en vrilles irrégulières au lieu d'un cercle. Comme l'image dessous est figée (étape 1), on voit les fleurs **se découvrir en poussant**. La vitesse du front peut suivre l'énergie, et un clap peut provoquer une poussée brusque. *Effet : la végétation rampe et s'étend.*
 

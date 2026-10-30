@@ -4,7 +4,9 @@
 STYLE_ANCHOR = ", top down view, seen from directly above, bioluminescent glow, luminous, intricate details, vibrant saturated colors, dark, black background"
 
 PROMPTS = [
-    "bioluminescent lichen patterns on dark forest floor, soft teal glow" + STYLE_ANCHOR,
+    # 30 oct. : l'ancien prompt (« lichen patterns, soft teal glow ») donnait des nuages verts flous. Des filaments
+    # qui rampent vont dans le sens du front de pousse (front_setup.py)
+    "thin branching bioluminescent lichen filaments creeping across dark forest floor, fine teal threads" + STYLE_ANCHOR,
     "glowing mycelium network spreading on dark ground, luminous cyan filaments and tiny glowing buds" + STYLE_ANCHOR,
     "luminous bioluminescent blossoms opening, glowing magenta and cyan petals with fine veins, delicate stamens, sparkling spores, macro detail" + STYLE_ANCHOR,
 ]

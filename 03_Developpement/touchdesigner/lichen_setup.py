@@ -4,7 +4,7 @@ ANCIEN = "bioluminescent lichen patterns on dark forest floor, soft teal glow"
 NOUVEAU = "thin branching bioluminescent lichen filaments creeping across dark forest floor, fine teal threads"
 TEXTE = globals().get('TEXTE', NOUVEAU)
 
-par = op('/project1/StreamDiffusionTD').par.Promptdict0prompt
+par = op('/project1/StreamDiffusionTD').par.Promptdict0concept
 avant = par.eval()
 debut = ANCIEN if avant.startswith(ANCIEN) else NOUVEAU if avant.startswith(NOUVEAU) else None
 if debut is None:

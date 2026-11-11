@@ -14,6 +14,28 @@ Ces informations viennent du fichier `03_Developpement/touchdesigner/reflet.toe`
 
 Conséquence pour le portage : le nouveau réseau se branche après `aligne` pour la détection, et il suffit de changer le paramètre `winop` de `window1` pour basculer de l'ancien rendu au nouveau, puis revenir en arrière.
 
+## Ce que `verif_setup.py` a confirmé à l'école le 11 novembre
+
+Le script a tourné sans erreur sur le PC de l'école. Ces résultats remplacent les points marqués [À VÉRIFIER] plus bas.
+
+- **Le fichier de travail est `reflet.46.toe`**, et non plus le 45. Une copie identique (513 Ko) est dans `03_Developpement/touchdesigner/sauvegardes/`.
+- **Logiciels** : TouchDesigner 2025.33230, Python 3.11.15, NumPy 2.1.2, **OpenCV 4.11.0 disponible** (`import cv2` fonctionne). La cadence du projet est de 60.
+- **Carte graphique** : RTX 3060 de 12 Go, dont **9,7 Go déjà occupés** au moment du test. Il reste donc environ 2,5 Go pour le nouveau rendu tant que StreamDiffusionTD est chargé.
+- **Écrans** : deux écrans en 1920×1080. Le projecteur est en 16:9, donc la sortie se fait en 1280×720.
+- **Opérateurs** : `blobtrackTOP`, `glslTOP`, `feedbackTOP`, `scriptCHOP`, `choptoTOP`, `renderTOP`, `constantMAT` et `glslMAT` sont tous présents.
+- **Caméra : à vérifier.** `camera_1`, `aligne` et `sub1` sortaient en 128×128 pendant le test. C'est la taille d'une entrée vidéo qui ne reçoit pas d'image. Soit la caméra n'était pas branchée, soit elle était prise par un autre logiciel.
+
+Noms de paramètres confirmés, à utiliser tels quels dans les scripts :
+
+| Opérateur | Paramètres |
+|---|---|
+| GLSL TOP, format | `format`, avec les valeurs `rgba16float` et `rgba32float` |
+| GLSL TOP, uniformes | `vec0name`, `vec0valuex`, `vec0valuey`, `vec0valuez`, `vec0valuew`, et `const0name`, `const0value` |
+| GLSL TOP, entrées et taille | `inputfiltertype`, `inputextenduv`, `inputextendw`, `filtertype`, `outputresolution`, `resolutionw`, `resolutionh`, `outputaspect` |
+| Feedback TOP | `top`, `reset`, `resetpulse` |
+| Constant MAT, mélange | `blending`, `srcblend`, `destblend`, `blendop`, `depthtest`, `depthwriting` |
+| Script CHOP | `callbacks`, `timeslice`, `modoutsidecook` |
+
 ## 0. Les six décisions qui structurent le plan
 
 1. **Le nouveau réseau vit dans un conteneur à part** (`/project1/lignes`), à l'intérieur du projet `reflet.45.toe`. On réutilise la caméra (`camera_1`), le redressement (`aligne`), la sortie (`window1`) et `StreamDiffusionTD`. L'ancien réseau reste intact, et un seul paramètre de `window1` permet de revenir en arrière.

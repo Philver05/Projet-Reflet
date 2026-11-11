@@ -21,12 +21,19 @@ FICHIER_RAPPORT = project.folder + '/verif_resultat.txt'
 NOEUDS_ATTENDUS = ['camera_1', 'aligne', 'sub1', 'null1', 'MotionMask', 'StreamDiffusionTD', 'gel', 'comp2', 'halo', 'sortie', 'window1']
 TYPES_UTILES = ['blobtrackTOP', 'glslTOP', 'feedbackTOP', 'scriptCHOP', 'choptoTOP', 'renderTOP', 'constantMAT', 'glslMAT']
 
+DOSSIER_PERSONNEL = os.path.expanduser('~').replace('\\', '/')
+
 reseau = op('/project1')
 rapport = []
 
 
+def masquer_le_dossier_personnel(texte):
+    """Le dossier de l'utilisateur porte son identifiant : il ne doit pas partir dans le rapport."""
+    return texte.replace(DOSSIER_PERSONNEL, '~')
+
+
 def noter(titre, valeur):
-    rapport.append(f'{titre} : {valeur}')
+    rapport.append(masquer_le_dossier_personnel(f'{titre} : {valeur}'))
 
 
 def essayer(titre, lecture):
@@ -137,4 +144,4 @@ with open(FICHIER_RAPPORT, 'w', encoding='utf-8') as fichier:
     fichier.write('\n'.join(rapport) + '\n')
 
 print('\n'.join(rapport))
-print('Rapport écrit dans :', FICHIER_RAPPORT)
+print('Rapport écrit dans :', masquer_le_dossier_personnel(FICHIER_RAPPORT))

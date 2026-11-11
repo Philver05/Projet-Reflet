@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reflet : directions</title>
+<style>
+  :root { --fond: #0b0c0f; --texte: #ecedf0; --discret: #9097a3; --accent: #ffe500; --bord: #23262d; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--fond); color: var(--texte); font-family: system-ui, -apple-system, "Segoe UI", sans-serif; line-height: 1.5; }
+  main { max-width: 1280px; margin: 0 auto; padding: 16px 16px 40px; }
+  h1 { font-size: 1.25rem; margin: 0 0 4px; }
+  .intro { color: var(--discret); margin: 0 0 12px; font-size: 0.92rem; }
+  .onglets { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  button { background: transparent; color: var(--texte); border: 1px solid var(--bord); border-radius: 999px; padding: 8px 14px; font: inherit; font-size: 0.9rem; cursor: pointer; }
+  button[aria-pressed="true"] { background: var(--accent); color: #141200; border-color: var(--accent); font-weight: 600; }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .sol { position: relative; border: 1px solid var(--bord); border-radius: 10px; overflow: hidden; background: #000; aspect-ratio: 16 / 10; }
+  .sol canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair; touch-action: none; }
+  h2 { font-size: 1.05rem; margin: 12px 0 4px; }
+  .legende p { margin: 0 0 6px; color: var(--discret); font-size: 0.95rem; }
+  .options { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; margin-top: 10px; font-size: 0.9rem; color: var(--discret); }
+  .options label { display: flex; gap: 6px; align-items: center; cursor: pointer; }
+  .note { margin-top: 16px; padding: 12px 14px; border: 1px solid var(--bord); border-radius: 8px; color: var(--discret); font-size: 0.88rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Reflet : dix directions artistiques</h1>
+  <p class="intro">Le rectangle représente le sol vu du dessus. Bouge la souris dedans : elle joue le rôle d'un visiteur. Chaque onglet change complètement de style.</p>
+  <div class="onglets" id="onglets"></div>
+  <div class="sol" id="cadre">
+    <canvas id="solGl" width="1280" height="800"></canvas>
+    <canvas id="solDessin" width="1280" height="800"></canvas>
+  </div>
+  <div class="legende">
+    <h2 id="titre"></h2>
+    <p id="description"></p>
+    <p id="technique"></p>
+  </div>
+  <div class="options">
+    <label><input type="checkbox" id="marcheurs" checked> Deux visiteurs simulés</label>
+    <button id="effacer" type="button">Remettre le sol à zéro</button>
+    <button id="pleinEcran" type="button">Plein écran</button>
+  </div>
+  <p class="note" id="note">Ces directions ne reposent plus sur l'eau lumineuse. Certaines ont un fond clair : un projecteur les rend très bien au sol, à condition que la salle soit sombre. Ce sont des maquettes de navigateur, pas le rendu TouchDesigner.</p>
+</main>
+
+<script>
+"use strict";
+
+const LARGEUR_SOL = 320;
+const HAUTEUR_SOL = 200;
+const LARGEUR = 1280;
+const HAUTEUR = 800;
+const ZOOM = LARGEUR / LARGEUR_SOL;
+
+const toileGl = document.getElementById("solGl");
+const toileDessin = document.getElementById("solDessin");
+const cadre = document.getElementById("cadre");
+const gl = toileGl.getContext("webgl2", { antialias: false, alpha: false });
+const crayon = toileDessin.getContext("2d");
+const pret = Boolean(gl) && Boolean(gl.getExtension("EXT_color_buffer_float"));
+if (!pret) {
+  document.getElementById("note").textContent = "Ce navigateur ne permet pas d'afficher ces tableaux (WebGL 2 avec textures flottantes requis). Essaie avec Chrome ou Firefox récents.";
+}
+
+/* ---------- Outils WebGL ---------- */
+
+const ENTETE = `#version 300 es
+precision highp float;
+precision highp int;
+const float ASPECT = 1.6;
+float hasard(vec3 p) {
+  p = fract(p * vec3(0.1031, 0.1030, 0.0973));
+  p += dot(p, p.yxz + 33.33);
+  return fract((p.x + p.y) * p.z);
+}
+float bruit(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hasard(vec3(i, 5.0)), hasard(vec3(i + vec2(1.0, 0.0), 5.0)), f.x),
+             mix(hasard(vec3(i + vec2(0.0, 1.0), 5.0)), hasard(vec3(i + vec2(1.0, 1.0), 5.0)), f.x), f.y);
+}
+float nuage(vec2 p) {
+  float somme = 0.0, poids = 0.5;
+  for (int k = 0; k < 5; k++) { somme += bruit(p) * poids; p = p * 2.03 + 11.0; poids *= 0.5; }
+  return somme;
+}
+`;
+
+const COMMUN = `
+uniform sampler2D uTrace; uniform vec4 uVisiteurs[3]; uniform int uNombre; uniform float uTemps;
+in vec2 uv; out vec4 couleur;
+float ecart(int i) { vec2 d = uv - uVisiteurs[i].xy; d.x *= ASPECT; return length(d); }
+float memoire(vec2 q) { vec4 t = texture(uTrace, q); return clamp(max(t.r, max(t.g, t.b)), 0.0, 1.0); }
+vec3 marquer(vec3 c, vec3 teinte) {
+  for (int i = 0; i < 3; i++) {
+    if (i >= uNombre) { break; }
+    c = mix(c, teinte, smoothstep(0.017, 0.014, ecart(i)));
+  }
+  return c;
+}
+`;
+
+const SOMMET_PLEIN = `#version 300 es
+out vec2 uv;
+void main() {
+  vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));
+  uv = p;
+  gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
+}`;
+
+function compilerShader(type, source) {
+  const shader = gl.createShader(type);
+  gl.shaderSource(shader, source);
+  gl.compileShader(shader);
+  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+    throw new Error(gl.getShaderInfoLog(shader) + "\n" + source);
+  }
+  return shader;
+}
+
+function creerProgramme(sourceFragment) {
+  const programme = gl.createProgram();
+  gl.attachShader(programme, compilerShader(gl.VERTEX_SHADER, SOMMET_PLEIN));
+  gl.attachShader(programme, compilerShader(gl.FRAGMENT_SHADER, ENTETE + sourceFragment));
+  gl.linkProgram(programme);
+  if (!gl.getProgramParameter(programme, gl.LINK_STATUS)) {
+    throw new Error(gl.getProgramInfoLog(programme));
+  }
+  const emplacements = {};
+  return {
+    programme: programme,
+    lieu: function (nom) {
+      if (!(nom in emplacements)) { emplacements[nom] = gl.getUniformLocation(programme, nom); }
+      return emplacements[nom];
+    }
+  };
+}
+
+function creerCible(largeur, hauteur) {
+  const texture = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, texture);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, largeur, hauteur, 0, gl.RGBA, gl.HALF_FLOAT, null);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  const tampon = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, tampon);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
+  return { texture: texture, tampon: tampon, largeur: largeur, hauteur: hauteur };
+}
+
+function creerDouble(largeur, hauteur) {
+  const paire = { lu: creerCible(largeur, hauteur), ecrit: creerCible(largeur, hauteur) };
+  paire.echanger = function () {
+    const temporaire = paire.lu;
+    paire.lu = paire.ecrit;
+    paire.ecrit = temporaire;
+  };
+  paire.vider = function () {
+    [paire.lu, paire.ecrit].forEach(function (cible) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, cible.tampon);
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+    });
+  };
+  return paire;
+}
+
+function peindre(prog, cible, reglages) {
+  gl.useProgram(prog.programme);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, cible ? cible.tampon : null);
+  gl.viewport(0, 0, cible ? cible.largeur : LARGEUR, cible ? cible.hauteur : HAUTEUR);
+  gl.uniform4fv(prog.lieu("uVisiteurs"), donneesVisiteurs);
+  gl.uniform1i(prog.lieu("uNombre"), nombreVisiteurs);
+  gl.uniform1f(prog.lieu("uTemps"), temps);
+  reglages();
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+}
+
+function brancher(prog, nom, unite, cible) {
+  gl.activeTexture(gl.TEXTURE0 + unite);
+  gl.bindTexture(gl.TEXTURE_2D, cible.texture);
+  gl.uniform1i(prog.lieu(nom), unite);
+}
+
+/* ---------- Visiteurs ---------- */
+
+let temps = 0;
+const souris = { x: 0, y: 0, ancienX: 0, ancienY: 0, vx: 0, vy: 0, present: false };
+const marcheurs = [creerMarcheur(), creerMarcheur()];
+const donneesVisiteurs = new Float32Array(12);
+let nombreVisiteurs = 0;
+let visiteursActuels = [];
+
+function creerMarcheur() {
+  const x = 40 + Math.random() * (LARGEUR_SOL - 80);
+  const y = 30 + Math.random() * (HAUTEUR_SOL - 60);
+  return { x: x, y: y, ancienX: x, ancienY: y, vx: 0, vy: 0, cibleX: x, cibleY: y, pause: 0 };
+}
+
+function avancerMarcheur(marcheur) {
+  marcheur.ancienX = marcheur.x;
+  marcheur.ancienY = marcheur.y;
+  if (marcheur.pause > 0) {
+    marcheur.pause -= 1;
+  } else {
+    const dx = marcheur.cibleX - marcheur.x;
+    const dy = marcheur.cibleY - marcheur.y;
+    const distance = Math.hypot(dx, dy);
+    if (distance < 3) {
+      marcheur.cibleX = 30 + Math.random() * (LARGEUR_SOL - 60);
+      marcheur.cibleY = 25 + Math.random() * (HAUTEUR_SOL - 50);
+      marcheur.pause = Math.random() < 0.35 ? 40 + Math.random() * 80 : 0;
+    } else {
+      marcheur.x += (dx / distance) * 0.8;
+      marcheur.y += (dy / distance) * 0.8;
+    }
+  }
+  marcheur.vx = marcheur.x - marcheur.ancienX;
+  marcheur.vy = marcheur.y - marcheur.ancienY;
+}
+
+function mettreAJourVisiteurs() {
+  souris.vx = souris.x - souris.ancienX;
+  souris.vy = souris.y - souris.ancienY;
+  souris.ancienX = souris.x;
+  souris.ancienY = souris.y;
+  marcheurs.forEach(avancerMarcheur);
+  visiteursActuels = [];
+  if (souris.present) { visiteursActuels.push(souris); }
+  if (document.getElementById("marcheurs").checked) { visiteursActuels.push(marcheurs[0], marcheurs[1]); }
+  nombreVisiteurs = visiteursActuels.length;
+  donneesVisiteurs.fill(0);
+  visiteursActuels.forEach(function (visiteur, rang) {
+    donneesVisiteurs[rang * 4] = visiteur.x / LARGEUR_SOL;
+    donneesVisiteurs[rang * 4 + 1] = 1 - visiteur.y / HAUTEUR_SOL;
+    donneesVisiteurs[rang * 4 + 2] = visiteur.vx / LARGEUR_SOL;
+    donneesVisiteurs[rang * 4 + 3] = -visiteur.vy / HAUTEUR_SOL;
+  });
+}
+
+function suivrePointeur(evenement) {
+  const bord = cadre.getBoundingClientRect();
+  souris.x = ((evenement.clientX - bord.left) / bord.width) * LARGEUR_SOL;
+  souris.y = ((evenement.clientY - bord.top) / bord.height) * HAUTEUR_SOL;
+  if (!souris.present) {
+    souris.ancienX = souris.x;
+    souris.ancienY = souris.y;
+    souris.present = true;
+  }
+}
+
+cadre.addEventListener("pointermove", suivrePointeur);
+cadre.addEventListener("pointerdown", suivrePointeur);
+cadre.addEventListener("pointerleave", function () { souris.present = false; });
+
+/* ---------- Mémoire du sol : où chacun est passé ---------- */
+
+let trace, vie, progTrace, progVie;
+
+function preparerMemoire() {
+  trace = creerDouble(640, 400);
+  vie = creerDouble(160, 100);
+  progTrace = creerProgramme(COMMUN + `
+    void main() {
+      vec4 t = texture(uTrace, uv);
+      t.rgb *= 0.9945;
+      t.a *= 0.94;
+      for (int i = 0; i < 3; i++) {
+        if (i >= uNombre) { break; }
+        vec2 d = uv - uVisiteurs[i].xy;
+        d.x *= ASPECT;
+        float g = exp(-dot(d, d) / 0.0022);
+        float depot = g * (0.02 + 0.1 * clamp(length(uVisiteurs[i].zw) * 350.0, 0.0, 1.0));
+        if (i == 0) { t.r += depot; } else if (i == 1) { t.g += depot; } else { t.b += depot; }
+        t.a = max(t.a, g);
+      }
+      couleur = min(t, vec4(1.2));
+    }`);
+  progVie = creerProgramme(COMMUN + `
+    uniform sampler2D uVie;
+    void main() {
+      ivec2 c = ivec2(gl_FragCoord.xy);
+      int voisins = 0;
+      for (int j = -1; j <= 1; j++) { for (int i = -1; i <= 1; i++) {
+        if (i == 0 && j == 0) { continue; }
+        ivec2 q = (c + ivec2(i, j) + ivec2(160, 100)) % ivec2(160, 100);
+        if (texelFetch(uVie, q, 0).r > 0.5) { voisins++; }
+      } }
+      vec4 e = texelFetch(uVie, c, 0);
+      bool vivant = e.r > 0.5;
+      bool suite = vivant ? (voisins == 2 || voisins == 3) : (voisins == 3);
+      float fantome = (vivant && !suite) ? 1.0 : e.b * 0.8;
+      for (int i = 0; i < 3; i++) {
+        if (i >= uNombre) { break; }
+        bool proche = ecart(i) < 0.05 && length(uVisiteurs[i].zw) > 0.0004;
+        if (proche && hasard(vec3(gl_FragCoord.xy, uTemps)) < 0.3) { suite = true; }
+      }
+      couleur = vec4(suite ? 1.0 : 0.0, suite ? min(e.g + 0.08, 1.0) : 0.0, fantome, 1.0);
+    }`);
+}
+
+function mettreAJourMemoire() {
+  peindre(progTrace, trace.ecrit, function () { brancher(progTrace, "uTrace", 0, trace.lu); });
+  trace.echanger();
+  if (temps % 5 === 0) {
+    peindre(progVie, vie.ecrit, function () { brancher(progVie, "uVie", 0, vie.lu); });
+    vie.echanger();
+  }
+}
+
+/* ---------- Directions peintes par un shader ---------- */
+
+const SHADERS = {
+  opArt: `
+    void main() {
+      float v = sin(uv.y * 150.0 + uTemps * 0.012);
+      for (int i = 0; i < 3; i++) {
+        if (i >= uNombre) { break; }
+        float l = ecart(i);
+        v += 1.7 * sin(l * 170.0 - uTemps * 0.07) * exp(-l * 2.4);
+      }
+      float bord = fwidth(v);
+      vec3 c = vec3(smoothstep(-bord, bord, v));
+      couleur = vec4(marquer(c, vec3(1.0, 0.16, 0.1)), 1.0);
+    }`,
+  riso: `
+    float trame(vec2 p, float angle, float valeur) {
+      float c = cos(angle), s = sin(angle);
+      vec2 q = vec2(c * p.x - s * p.y, s * p.x + c * p.y) * 44.0;
+      vec2 cellule = fract(q) - 0.5;
+      float rayon = 0.5 * sqrt(clamp(valeur, 0.0, 1.0));
+      float flou = fwidth(q.x) * 1.2;
+      return smoothstep(rayon + flou, rayon - flou, length(cellule));
+    }
+    void main() {
+      vec2 p = uv * vec2(ASPECT, 1.0);
+      vec4 t = texture(uTrace, uv);
+      vec4 t2 = texture(uTrace, uv + vec2(0.006, -0.004));
+      float longue = clamp(max(t2.r, max(t2.g, t2.b)), 0.0, 1.0);
+      vec3 c = vec3(0.95, 0.92, 0.85);
+      c = mix(c, c * vec3(0.12, 0.3, 1.0), trame(p, 1.31, max(longue, 0.03 + 0.05 * nuage(p * 2.0 + uTemps * 0.001))));
+      c = mix(c, c * vec3(1.0, 0.28, 0.5), trame(p, 0.26, t.a * 0.9));
+      c = mix(c, c * vec3(1.0, 0.86, 0.1), trame(p + 0.01, 0.78, t.r * t.g + t.g * t.b + t.r * t.b));
+      c *= 0.94 + 0.06 * hasard(vec3(gl_FragCoord.xy, 1.0));
+      couleur = vec4(marquer(c, vec3(0.08, 0.08, 0.12)), 1.0);
+    }`,
+  papier: `
+    const vec3 FEUILLES[6] = vec3[6](vec3(0.96, 0.93, 0.86), vec3(0.96, 0.75, 0.22), vec3(0.93, 0.4, 0.3), vec3(0.72, 0.2, 0.36), vec3(0.1, 0.46, 0.5), vec3(0.08, 0.12, 0.3));
+    float hauteur(vec2 q) {
+      return clamp(memoire(q) * 1.15 + (nuage(q * vec2(ASPECT, 1.0) * 3.0) - 0.5) * 0.24, 0.0, 0.999);
+    }
+    void main() {
+      float niveau = floor(hauteur(uv) * 6.0);
+      vec3 c = FEUILLES[int(niveau)];
+      float dessus = floor(hauteur(uv + vec2(-0.005, 0.007)) * 6.0);
+      float loin = floor(hauteur(uv + vec2(-0.011, 0.015)) * 6.0);
+      if (dessus < niveau) { c *= 0.68; } else if (loin < niveau) { c *= 0.86; }
+      c *= 0.93 + 0.07 * hasard(vec3(floor(gl_FragCoord.xy / 1.5), 2.0));
+      couleur = vec4(marquer(c, vec3(0.05, 0.05, 0.08)), 1.0);
+    }`,
+  carreaux: `
+    const vec3 MEMPHIS[4] = vec3[4](vec3(1.0, 0.33, 0.58), vec3(1.0, 0.84, 0.08), vec3(0.08, 0.8, 0.74), vec3(0.2, 0.3, 0.96));
+    void main() {
+      vec2 grille = vec2(32.0, 20.0);
+      vec2 id = floor(uv * grille);
+      vec2 f = fract(uv * grille) - 0.5;
+      float bascule = clamp(memoire((id + 0.5) / grille) * 1.4, 0.0, 1.0);
+      float largeur = abs(cos(bascule * 3.14159));
+      float dedans = step(abs(f.x), 0.46 * largeur) * step(abs(f.y), 0.46);
+      float h = hasard(vec3(id, 1.0));
+      float h2 = hasard(vec3(id, 2.0));
+      vec3 recto = vec3(0.95, 0.93, 0.89);
+      if (h2 < 0.14) { recto = mix(recto, vec3(0.08), step(length(fract(f * 3.0 + 0.5) - 0.5), 0.17)); }
+      vec3 verso = MEMPHIS[int(h * 4.0)];
+      if (h2 > 0.66) { verso = mix(verso, vec3(0.06), step(0.5, fract((f.x + f.y) * 4.0))); }
+      else if (h2 > 0.4) { verso = mix(verso, vec3(0.97), step(length(fract(f * 3.0 + 0.5) - 0.5), 0.2)); }
+      vec3 c = mix(vec3(0.07), bascule > 0.5 ? verso : recto, dedans);
+      couleur = vec4(marquer(c, vec3(0.06)), 1.0);
+    }`,
+  grille: `
+    void main() {
+      vec2 p = uv * vec2(ASPECT, 1.0);
+      vec2 q = p;
+      float proximite = 0.0;
+      for (int i = 0; i < 3; i++) {
+        if (i >= uNombre) { break; }
+        vec2 d = p - uVisiteurs[i].xy * vec2(ASPECT, 1.0);
+        float l = length(d) + 0.001;
+        q += d / l * 0.09 * exp(-l * 5.0);
+        proximite += exp(-l * 5.0);
+      }
+      vec2 g = q * 15.0;
+      vec2 a = abs(fract(g - 0.5) - 0.5);
+      vec2 fin = a / fwidth(g);
+      float ligne = 1.0 - min(min(fin.x, fin.y), 1.0);
+      float lueur = exp(-min(a.x, a.y) * 16.0);
+      vec3 neon = mix(vec3(1.0, 0.1, 0.75), vec3(0.1, 0.9, 1.0), uv.y);
+      vec3 c = vec3(0.045, 0.0, 0.11) + neon * (ligne + lueur * 0.4) * (0.55 + 2.2 * proximite);
+      c += vec3(1.0, 0.5, 0.1) * proximite * proximite * 0.25;
+      couleur = vec4(marquer(c, vec3(0.0)), 1.0);
+    }`,
+  pixel: `
+    uniform sampler2D uVie;
+    void main() {
+      vec2 grille = vec2(160.0, 100.0);
+      vec4 e = texelFetch(uVie, ivec2(uv * grille), 0);
+      vec2 f = fract(uv * grille);
+      vec3 clair = vec3(0.61, 0.74, 0.06), moyen = vec3(0.55, 0.67, 0.06), sombre = vec3(0.19, 0.38, 0.19), noir = vec3(0.06, 0.22, 0.06);
+      vec3 c = mix(clair, moyen, e.b);
+      if (e.r > 0.5) { c = mix(sombre, noir, e.g); }
+      c = mix(c, c * 0.9, step(0.86, max(f.x, f.y)));
+      couleur = vec4(marquer(c, vec3(0.03, 0.1, 0.03)), 1.0);
+    }`,
+  sumi: `
+    void main() {
+      vec2 p = uv * vec2(ASPECT, 1.0);
+      vec3 papier = vec3(0.95, 0.93, 0.88) * (0.95 + 0.05 * nuage(p * 46.0));
+      float m = memoire(uv);
+      float fibre = nuage(vec2(p.x * 90.0 + nuage(p * 4.0) * 30.0, p.y * 9.0));
+      float trait = smoothstep(0.24, 0.55, m * (0.5 + 1.0 * fibre));
+      float lavis = smoothstep(0.03, 0.5, memoire(uv + (vec2(nuage(p * 9.0), nuage(p * 9.0 + 4.0)) - 0.5) * 0.03));
+      vec3 c = mix(papier, vec3(0.05, 0.05, 0.07), clamp(trait * 0.96 + lavis * 0.2, 0.0, 1.0));
+      vec2 sceau = abs(uv - vec2(0.93, 0.1)) - vec2(0.026, 0.042);
+      float tampon = smoothstep(0.004, 0.0, max(sceau.x, sceau.y)) * (0.6 + 0.4 * nuage(p * 60.0));
+      c = mix(c, vec3(0.78, 0.1, 0.07), tampon);
+      couleur = vec4(marquer(c, vec3(0.78, 0.1, 0.07)), 1.0);
+    }`,
+  mandala: `
+    void main() {
+      vec2 c0 = (uv - 0.5) * vec2(ASPECT, 1.0);
+      vec3 m = vec3(0.0);
+      for (int k = 0; k < 6; k++) {
+        float angle = float(k) * 1.0472;
+        float c = cos(angle), s = sin(angle);
+        vec2 r = vec2(c * c0.x - s * c0.y, s * c0.x + c * c0.y);
+        m = max(m, texture(uTrace, r / vec2(ASPECT, 1.0) + 0.5).rgb);
+        m = max(m, texture(uTrace, vec2(r.x, -r.y) / vec2(ASPECT, 1.0) + 0.5).rgb);
+      }
+      m = clamp(m, 0.0, 1.0);
+      float total = m.r + m.g + m.b;
+      vec3 c = vec3(0.035, 0.02, 0.07);
+      c += m.r * vec3(0.95, 0.18, 0.36) + m.g * vec3(0.12, 0.6, 0.95) + m.b * vec3(1.0, 0.74, 0.14);
+      float bande = fract(total * 4.5);
+      c *= 0.55 + 0.45 * smoothstep(0.42, 0.5, bande) * (1.0 - smoothstep(0.92, 1.0, bande)) + 0.2;
+      float filet = smoothstep(0.03, 0.0, abs(fract(total * 4.5) - 0.46)) * step(0.05, total);
+      c += vec3(1.0, 0.9, 0.7) * filet * 0.5;
+      couleur = vec4(marquer(c, vec3(0.0)), 1.0);
+    }`
+};
+
+/* ---------- Directions dessinées au trait (texte, mesures) ---------- */
+
+const historique = new Map();
+
+function noterPassage(visiteur) {
+  if (!historique.has(visiteur)) { historique.set(visiteur, []); }
+  const points = historique.get(visiteur);
+  points.push([visiteur.x * ZOOM, visiteur.y * ZOOM]);
+  if (points.length > 110) { points.shift(); }
+  return points;
+}
+
+function ecrireMetres(valeur) {
+  return valeur.toFixed(2).replace(".", ",") + " m";
+}
+
+function tracerQuadrillage() {
+  crayon.fillStyle = "#0c3a8c";
+  crayon.fillRect(0, 0, LARGEUR, HAUTEUR);
+  for (let x = 0; x <= LARGEUR; x += 32) {
+    crayon.strokeStyle = x % 160 === 0 ? "rgba(255,255,255,0.22)" : "rgba(255,255,255,0.07)";
+    crayon.beginPath(); crayon.moveTo(x, 0); crayon.lineTo(x, HAUTEUR); crayon.stroke();
+  }
+  for (let y = 0; y <= HAUTEUR; y += 32) {
+    crayon.strokeStyle = y % 160 === 0 ? "rgba(255,255,255,0.22)" : "rgba(255,255,255,0.07)";
+    crayon.beginPath(); crayon.moveTo(0, y); crayon.lineTo(LARGEUR, y); crayon.stroke();
+  }
+}
+
+function tracerPersonne(visiteur, rang) {
+  const x = visiteur.x * ZOOM;
+  const y = visiteur.y * ZOOM;
+  const points = noterPassage(visiteur);
+  crayon.strokeStyle = "rgba(255,255,255,0.3)";
+  crayon.setLineDash([6, 8]);
+  crayon.beginPath(); crayon.moveTo(x, 0); crayon.lineTo(x, HAUTEUR); crayon.moveTo(0, y); crayon.lineTo(LARGEUR, y); crayon.stroke();
+  crayon.setLineDash([]);
+  crayon.strokeStyle = "rgba(255,255,255,0.75)";
+  crayon.lineWidth = 1.5;
+  crayon.beginPath();
+  points.forEach(function (point, i) { if (i === 0) { crayon.moveTo(point[0], point[1]); } else { crayon.lineTo(point[0], point[1]); } });
+  crayon.stroke();
+  crayon.lineWidth = 2;
+  crayon.strokeStyle = "#ffffff";
+  crayon.beginPath(); crayon.arc(x, y, 46, 0, Math.PI * 2); crayon.stroke();
+  crayon.beginPath(); crayon.moveTo(x - 12, y); crayon.lineTo(x + 12, y); crayon.moveTo(x, y - 12); crayon.lineTo(x, y + 12); crayon.stroke();
+  const allure = Math.hypot(visiteur.vx, visiteur.vy) / LARGEUR_SOL * 4.8 * 60;
+  crayon.fillStyle = "#ffffff";
+  crayon.font = "600 17px ui-monospace, Menlo, monospace";
+  crayon.fillText("P" + (rang + 1) + "  x " + ecrireMetres(visiteur.x / LARGEUR_SOL * 4.8) + "  y " + ecrireMetres(visiteur.y / HAUTEUR_SOL * 3), x + 58, y - 22);
+  crayon.font = "15px ui-monospace, Menlo, monospace";
+  crayon.fillText("v " + allure.toFixed(1).replace(".", ",") + " m/s", x + 58, y);
+}
+
+function tracerCote(a, b) {
+  const ax = a.x * ZOOM, ay = a.y * ZOOM, bx = b.x * ZOOM, by = b.y * ZOOM;
+  const metres = Math.hypot((a.x - b.x) / LARGEUR_SOL * 4.8, (a.y - b.y) / HAUTEUR_SOL * 3);
+  crayon.strokeStyle = "#ffe500";
+  crayon.lineWidth = 2;
+  crayon.beginPath(); crayon.moveTo(ax, ay); crayon.lineTo(bx, by); crayon.stroke();
+  const texte = ecrireMetres(metres);
+  crayon.font = "700 20px ui-monospace, Menlo, monospace";
+  const largeur = crayon.measureText(texte).width + 16;
+  const mx = (ax + bx) / 2, my = (ay + by) / 2;
+  crayon.fillStyle = "#ffe500";
+  crayon.fillRect(mx - largeur / 2, my - 15, largeur, 30);
+  crayon.fillStyle = "#0c3a8c";
+  crayon.fillText(texte, mx - largeur / 2 + 8, my + 7);
+}
+
+function dessinerPlan() {
+  crayon.lineWidth = 1;
+  tracerQuadrillage();
+  for (let i = 0; i < visiteursActuels.length; i += 1) {
+    for (let j = i + 1; j < visiteursActuels.length; j += 1) { tracerCote(visiteursActuels[i], visiteursActuels[j]); }
+  }
+  visiteursActuels.forEach(tracerPersonne);
+  crayon.strokeStyle = "#ffffff";
+  crayon.lineWidth = 2;
+  crayon.strokeRect(LARGEUR - 372, HAUTEUR - 92, 352, 72);
+  crayon.fillStyle = "#ffffff";
+  crayon.font = "700 20px ui-monospace, Menlo, monospace";
+  crayon.fillText("REFLET  PLAN DU SOL", LARGEUR - 356, HAUTEUR - 60);
+  crayon.font = "15px ui-monospace, Menlo, monospace";
+  crayon.fillText("4,80 m x 3,00 m   " + visiteursActuels.length + " personne(s)", LARGEUR - 356, HAUTEUR - 36);
+}
+
+const PHRASE = "ICI LE SOL TE REGARDE MARCHER ET IL ECRIT CE QUE TU FAIS ";
+const lettres = [];
+
+function composerTexte() {
+  lettres.length = 0;
+  const colonnes = 34, lignes = 13;
+  for (let j = 0; j < lignes; j += 1) {
+    for (let i = 0; i < colonnes; i += 1) {
+      const x = (i + 0.5) * (LARGEUR / colonnes);
+      const y = (j + 0.72) * (HAUTEUR / lignes);
+      lettres.push({ signe: PHRASE[(j * colonnes + i) % PHRASE.length], origineX: x, origineY: y, x: x, y: y, vx: 0, vy: 0, angle: 0 });
+    }
+  }
+}
+
+function bousculerLettre(lettre) {
+  visiteursActuels.forEach(function (visiteur) {
+    const dx = lettre.x - visiteur.x * ZOOM;
+    const dy = lettre.y - 18 - visiteur.y * ZOOM;
+    const distance = Math.hypot(dx, dy) + 0.01;
+    if (distance < 170) {
+      const force = Math.pow(1 - distance / 170, 2) * 7;
+      lettre.vx += (dx / distance) * force;
+      lettre.vy += (dy / distance) * force;
+    }
+  });
+  lettre.vx = (lettre.vx + (lettre.origineX - lettre.x) * 0.028) * 0.86;
+  lettre.vy = (lettre.vy + (lettre.origineY - lettre.y) * 0.028) * 0.86;
+  lettre.x += lettre.vx;
+  lettre.y += lettre.vy;
+  lettre.angle = lettre.angle * 0.9 + lettre.vx * 0.03;
+}
+
+function dessinerTexte() {
+  crayon.fillStyle = "#ffe500";
+  crayon.fillRect(0, 0, LARGEUR, HAUTEUR);
+  crayon.fillStyle = "#0a0a0a";
+  crayon.font = "900 50px system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif";
+  crayon.textAlign = "center";
+  lettres.forEach(function (lettre) {
+    bousculerLettre(lettre);
+    const ecartOrigine = Math.hypot(lettre.x - lettre.origineX, lettre.y - lettre.origineY);
+    const taille = 1 + Math.min(ecartOrigine / 90, 1.1);
+    crayon.setTransform(taille, 0, 0, taille, lettre.x, lettre.y);
+    crayon.rotate(lettre.angle);
+    crayon.fillText(lettre.signe, 0, 0);
+  });
+  crayon.setTransform(1, 0, 0, 1, 0, 0);
+  crayon.textAlign = "left";
+  visiteursActuels.forEach(function (visiteur) {
+    crayon.beginPath();
+    crayon.arc(visiteur.x * ZOOM, visiteur.y * ZOOM, 13, 0, Math.PI * 2);
+    crayon.fillStyle = "#ff2a1f";
+    crayon.fill();
+  });
+}
+
+/* ---------- Liste des directions ---------- */
+
+const DIRECTIONS = [
+  { cle: "opArt", nom: "Op art", shader: "opArt",
+    description: "Noir et blanc pur, aucune couleur. Chaque personne émet des ondes qui brouillent les rayures du sol. Quand deux personnes se rapprochent, leurs ondes se croisent et créent un moiré qui vibre.",
+    technique: "Un seul shader, aucune mémoire. Contraste maximal, donc très lisible même avec un projecteur faible." },
+  { cle: "riso", nom: "Risographie", shader: "riso",
+    description: "Une affiche imprimée sur papier crème, en trois encres : rose fluo sous les pieds, bleu pour la trace laissée, jaune là où deux trajets se croisent. Les trames sont légèrement décalées, comme une impression artisanale.",
+    technique: "Trame de points dont la taille suit le passage des visiteurs. Fond clair." },
+  { cle: "papier", nom: "Papier découpé", shader: "papier",
+    description: "Le sol est un empilement de feuilles de couleur. Marcher découpe le papier et révèle les feuilles du dessous, avec leurs ombres portées. Les trous se referment lentement.",
+    technique: "Six feuilles à plat, sans dégradé ni halo. L'esprit des gouaches découpées." },
+  { cle: "carreaux", nom: "Carreaux", shader: "carreaux",
+    description: "640 carreaux blancs. Chacun se retourne au passage et montre une face de couleur vive, à pois ou à rayures. Le chemin de chaque visiteur reste écrit en mosaïque.",
+    technique: "Chaque carreau bascule selon la mémoire du sol. Couleurs franches, motifs des années 1980." },
+  { cle: "typo", nom: "Typographie", dessin: dessinerTexte,
+    description: "Le sol est une affiche jaune couverte d'un texte noir. Les lettres s'écartent, grossissent et tournent sous les pas, puis reviennent se ranger pour reformer la phrase.",
+    technique: "442 lettres retenues par un ressort à leur place. Le texte peut être n'importe quelle phrase." },
+  { cle: "plan", nom: "Plan coté", dessin: dessinerPlan,
+    description: "Le sol devient un dessin technique. Chaque personne est repérée, mesurée, suivie. La distance entre deux visiteurs s'affiche en mètres et change quand ils bougent.",
+    technique: "Du trait et du texte. C'est la seule direction qui montre ce que la caméra sait vraiment des visiteurs." },
+  { cle: "sumi", nom: "Encre de Chine", shader: "sumi",
+    description: "Un pinceau chargé d'encre suit chaque visiteur sur du papier de riz. Le trait est sec sur les bords et bave un peu. Un sceau rouge signe la feuille.",
+    technique: "La mémoire du sol, seuillée par un grain de pinceau. Presque monochrome." },
+  { cle: "mandala", nom: "Mandala", shader: "mandala",
+    description: "Chaque geste est répété douze fois autour du centre. Marcher dessine une rosace, et chaque personne y ajoute sa couleur. Plus on est nombreux, plus l'ornement est riche.",
+    technique: "La trace de chaque visiteur est recopiée par symétrie. Le résultat est toujours composé." },
+  { cle: "grille", nom: "Grille", shader: "grille",
+    description: "Une grille de néon tendue comme un filet. Chaque corps la creuse et l'éclaire, comme une masse posée sur une toile.",
+    technique: "Une grille déformée autour des visiteurs. Registre des années 1980." },
+  { cle: "pixel", nom: "Pixels vivants", shader: "pixel",
+    description: "Un écran de vieille console. Marcher sème des cellules qui naissent, se déplacent et meurent selon une règle simple. Certaines formes survivent et partent toutes seules à travers le sol.",
+    technique: "Le jeu de la vie, semé par les pas, sur 16 000 cases." }
+];
+
+const programmes = {};
+let directionActive = DIRECTIONS[0];
+
+function choisirDirection(direction) {
+  directionActive = direction;
+  trace.vider();
+  vie.vider();
+  historique.clear();
+  composerTexte();
+  toileGl.style.display = direction.shader ? "block" : "none";
+  toileDessin.style.display = direction.dessin ? "block" : "none";
+  document.getElementById("titre").textContent = direction.nom;
+  document.getElementById("description").textContent = direction.description;
+  document.getElementById("technique").textContent = direction.technique;
+  document.querySelectorAll("#onglets button").forEach(function (bouton) {
+    bouton.setAttribute("aria-pressed", String(bouton.dataset.cle === direction.cle));
+  });
+}
+
+function creerOnglets() {
+  const zone = document.getElementById("onglets");
+  DIRECTIONS.forEach(function (direction) {
+    const bouton = document.createElement("button");
+    bouton.type = "button";
+    bouton.textContent = direction.nom;
+    bouton.dataset.cle = direction.cle;
+    bouton.addEventListener("click", function () { choisirDirection(direction); });
+    zone.appendChild(bouton);
+  });
+}
+
+function animer() {
+  temps += 1;
+  mettreAJourVisiteurs();
+  mettreAJourMemoire();
+  if (directionActive.shader) {
+    const prog = programmes[directionActive.shader];
+    peindre(prog, null, function () {
+      brancher(prog, "uTrace", 0, trace.lu);
+      brancher(prog, "uVie", 1, vie.lu);
+    });
+  } else {
+    directionActive.dessin();
+  }
+  requestAnimationFrame(animer);
+}
+
+function demarrer() {
+  preparerMemoire();
+  Object.keys(SHADERS).forEach(function (nom) { programmes[nom] = creerProgramme(COMMUN + SHADERS[nom]); });
+  creerOnglets();
+  choisirDirection(DIRECTIONS[0]);
+  document.getElementById("effacer").addEventListener("click", function () { choisirDirection(directionActive); });
+  document.getElementById("pleinEcran").addEventListener("click", function () { cadre.requestFullscreen(); });
+  requestAnimationFrame(animer);
+}
+
+if (pret) { demarrer(); }
+</script>
+</body>
+</html>

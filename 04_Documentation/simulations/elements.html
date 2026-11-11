@@ -1,0 +1,1286 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reflet : éléments</title>
+<style>
+  :root { --fond: #04060a; --texte: #e8ecf1; --discret: #8b95a3; --accent: #7fd8ff; --bord: #1a212b; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--fond); color: var(--texte); font-family: system-ui, -apple-system, "Segoe UI", sans-serif; line-height: 1.5; }
+  main { max-width: 1280px; margin: 0 auto; padding: 16px 16px 40px; }
+  h1 { font-size: 1.25rem; margin: 0 0 4px; }
+  .intro { color: var(--discret); margin: 0 0 12px; font-size: 0.92rem; }
+  .onglets { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  button { background: transparent; color: var(--texte); border: 1px solid var(--bord); border-radius: 999px; padding: 8px 14px; font: inherit; font-size: 0.9rem; cursor: pointer; }
+  button[aria-pressed="true"] { background: var(--accent); color: #03131c; border-color: var(--accent); font-weight: 600; }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .sol { border: 1px solid var(--bord); border-radius: 10px; overflow: hidden; background: #000; }
+  canvas { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; cursor: crosshair; touch-action: none; }
+  h2 { font-size: 1.05rem; margin: 12px 0 4px; }
+  .legende p { margin: 0 0 6px; color: var(--discret); font-size: 0.95rem; }
+  .options { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; margin-top: 10px; font-size: 0.9rem; color: var(--discret); }
+  .options label { display: flex; gap: 6px; align-items: center; cursor: pointer; }
+  .note { margin-top: 16px; padding: 12px 14px; border: 1px solid var(--bord); border-radius: 8px; color: var(--discret); font-size: 0.88rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Reflet : les éléments</h1>
+  <p class="intro">Le rectangle représente le sol vu du dessus. Bouge la souris dedans : elle joue le rôle d'un visiteur. Les disques sombres sont les personnes. Chaque élément a sa matière, ses couleurs et sa propre façon de réagir.</p>
+  <div class="onglets" id="onglets"></div>
+  <div class="sol"><canvas id="sol" width="1280" height="800"></canvas></div>
+  <div class="legende">
+    <h2 id="titre"></h2>
+    <p id="description"></p>
+    <p id="technique"></p>
+  </div>
+  <div class="options">
+    <label><input type="checkbox" id="marcheurs" checked> Deux visiteurs simulés</label>
+    <label><input type="checkbox" id="enchainer"> Enchaîner les éléments (25 s chacun)</label>
+    <button id="effacer" type="button">Remettre le sol à zéro</button>
+    <button id="pleinEcran" type="button">Plein écran</button>
+  </div>
+  <p class="note" id="note">Chaque élément a ses propres règles : la lave coule, le lac fait des ronds, la rivière contourne, la glace craque. Ce sont des maquettes de navigateur, pas le rendu TouchDesigner.</p>
+</main>
+
+<script>
+"use strict";
+
+const LARGEUR_SOL = 320;
+const HAUTEUR_SOL = 200;
+const LARGEUR = 1280;
+const HAUTEUR = 800;
+const COLONNES = 512;
+const LIGNES = 320;
+
+const toile = document.getElementById("sol");
+const gl = toile.getContext("webgl2", { antialias: false, alpha: false });
+const pret = Boolean(gl) && Boolean(gl.getExtension("EXT_color_buffer_float"));
+if (!pret) {
+  document.getElementById("note").textContent = "Ce navigateur ne permet pas d'afficher ces tableaux (WebGL 2 avec textures flottantes requis). Essaie avec Chrome ou Firefox récents.";
+}
+
+/* ---------- Outils WebGL ---------- */
+
+const ENTETE = `#version 300 es
+precision highp float;
+precision highp int;
+const float ASPECT = 1.6;
+float hasard(vec3 p) {
+  p = fract(p * vec3(0.1031, 0.1030, 0.0973));
+  p += dot(p, p.yxz + 33.33);
+  return fract((p.x + p.y) * p.z);
+}
+float bruit(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hasard(vec3(i, 5.0)), hasard(vec3(i + vec2(1.0, 0.0), 5.0)), f.x),
+             mix(hasard(vec3(i + vec2(0.0, 1.0), 5.0)), hasard(vec3(i + vec2(1.0, 1.0), 5.0)), f.x), f.y);
+}
+float nuage(vec2 p) {
+  float somme = 0.0, poids = 0.5;
+  for (int k = 0; k < 5; k++) { somme += bruit(p) * poids; p = p * 2.03 + 11.0; poids *= 0.5; }
+  return somme;
+}
+vec4 cellules(vec2 p) {
+  vec2 base = floor(p);
+  float f1 = 9.0, f2 = 9.0;
+  vec2 centre = vec2(0.0);
+  for (int j = -1; j <= 1; j++) { for (int i = -1; i <= 1; i++) {
+    vec2 c = base + vec2(float(i), float(j));
+    vec2 point = c + vec2(hasard(vec3(c, 7.0)), hasard(vec3(c, 8.0)));
+    float d = length(point - p);
+    if (d < f1) { f2 = f1; f1 = d; centre = point; } else if (d < f2) { f2 = d; }
+  } }
+  return vec4(f1, f2, centre);
+}
+`;
+
+const SOMMET_PLEIN = `#version 300 es
+out vec2 uv;
+void main() {
+  vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));
+  uv = p;
+  gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
+}`;
+
+function compilerShader(type, source) {
+  const shader = gl.createShader(type);
+  gl.shaderSource(shader, source);
+  gl.compileShader(shader);
+  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+    throw new Error(gl.getShaderInfoLog(shader) + "\n" + source);
+  }
+  return shader;
+}
+
+function creerProgramme(sourceSommet, sourceFragment) {
+  const programme = gl.createProgram();
+  gl.attachShader(programme, compilerShader(gl.VERTEX_SHADER, sourceSommet));
+  gl.attachShader(programme, compilerShader(gl.FRAGMENT_SHADER, ENTETE + sourceFragment));
+  gl.linkProgram(programme);
+  if (!gl.getProgramParameter(programme, gl.LINK_STATUS)) {
+    throw new Error(gl.getProgramInfoLog(programme));
+  }
+  const emplacements = {};
+  return {
+    programme: programme,
+    lieu: function (nom) {
+      if (!(nom in emplacements)) { emplacements[nom] = gl.getUniformLocation(programme, nom); }
+      return emplacements[nom];
+    }
+  };
+}
+
+function creerCible(largeur, hauteur, precis) {
+  const texture = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, texture);
+  gl.texImage2D(gl.TEXTURE_2D, 0, precis ? gl.RGBA32F : gl.RGBA16F, largeur, hauteur, 0, gl.RGBA, precis ? gl.FLOAT : gl.HALF_FLOAT, null);
+  const filtre = precis ? gl.NEAREST : gl.LINEAR;
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filtre);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filtre);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  const tampon = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, tampon);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
+  return { texture: texture, tampon: tampon, largeur: largeur, hauteur: hauteur };
+}
+
+function creerDouble(largeur, hauteur, precis) {
+  const paire = { lu: creerCible(largeur, hauteur, precis), ecrit: creerCible(largeur, hauteur, precis) };
+  paire.echanger = function () {
+    const temporaire = paire.lu;
+    paire.lu = paire.ecrit;
+    paire.ecrit = temporaire;
+  };
+  return paire;
+}
+
+function viser(cible) {
+  gl.bindFramebuffer(gl.FRAMEBUFFER, cible ? cible.tampon : null);
+  gl.viewport(0, 0, cible ? cible.largeur : LARGEUR, cible ? cible.hauteur : HAUTEUR);
+}
+
+function vider(cible, valeurs) {
+  viser(cible);
+  gl.clearColor(valeurs[0], valeurs[1], valeurs[2], valeurs[3]);
+  gl.clear(gl.COLOR_BUFFER_BIT);
+}
+
+function brancher(prog, nom, unite, cible) {
+  gl.activeTexture(gl.TEXTURE0 + unite);
+  gl.bindTexture(gl.TEXTURE_2D, cible.texture);
+  gl.uniform1i(prog.lieu(nom), unite);
+}
+
+function peindrePlein(prog, cible, reglages) {
+  gl.useProgram(prog.programme);
+  viser(cible);
+  reglages();
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+}
+
+function activerAddition(actif) {
+  if (actif) {
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE);
+  } else {
+    gl.disable(gl.BLEND);
+  }
+}
+
+/* ---------- Visiteurs ---------- */
+
+let temps = 0;
+const souris = { x: 0, y: 0, ancienX: 0, ancienY: 0, vx: 0, vy: 0, present: false };
+const marcheurs = [creerMarcheur(), creerMarcheur()];
+const donneesVisiteurs = new Float32Array(12);
+let nombreVisiteurs = 0;
+let visiteursActuels = [];
+
+function creerMarcheur() {
+  const x = 40 + Math.random() * (LARGEUR_SOL - 80);
+  const y = 30 + Math.random() * (HAUTEUR_SOL - 60);
+  return { x: x, y: y, ancienX: x, ancienY: y, vx: 0, vy: 0, cibleX: x, cibleY: y, pause: 0 };
+}
+
+function avancerMarcheur(marcheur) {
+  marcheur.ancienX = marcheur.x;
+  marcheur.ancienY = marcheur.y;
+  if (marcheur.pause > 0) {
+    marcheur.pause -= 1;
+  } else {
+    const dx = marcheur.cibleX - marcheur.x;
+    const dy = marcheur.cibleY - marcheur.y;
+    const distance = Math.hypot(dx, dy);
+    if (distance < 3) {
+      marcheur.cibleX = 30 + Math.random() * (LARGEUR_SOL - 60);
+      marcheur.cibleY = 25 + Math.random() * (HAUTEUR_SOL - 50);
+      marcheur.pause = Math.random() < 0.35 ? 40 + Math.random() * 80 : 0;
+    } else {
+      marcheur.x += (dx / distance) * 0.8;
+      marcheur.y += (dy / distance) * 0.8;
+    }
+  }
+  marcheur.vx = marcheur.x - marcheur.ancienX;
+  marcheur.vy = marcheur.y - marcheur.ancienY;
+}
+
+function mettreAJourVisiteurs() {
+  souris.vx = souris.x - souris.ancienX;
+  souris.vy = souris.y - souris.ancienY;
+  souris.ancienX = souris.x;
+  souris.ancienY = souris.y;
+  marcheurs.forEach(avancerMarcheur);
+  visiteursActuels = [];
+  if (souris.present) { visiteursActuels.push(souris); }
+  if (document.getElementById("marcheurs").checked) { visiteursActuels.push(marcheurs[0], marcheurs[1]); }
+  nombreVisiteurs = visiteursActuels.length;
+  donneesVisiteurs.fill(0);
+  visiteursActuels.forEach(function (visiteur, rang) {
+    donneesVisiteurs[rang * 4] = visiteur.x / LARGEUR_SOL;
+    donneesVisiteurs[rang * 4 + 1] = 1 - visiteur.y / HAUTEUR_SOL;
+    donneesVisiteurs[rang * 4 + 2] = visiteur.vx / LARGEUR_SOL;
+    donneesVisiteurs[rang * 4 + 3] = -visiteur.vy / HAUTEUR_SOL;
+  });
+}
+
+function suivrePointeur(evenement) {
+  const cadre = toile.getBoundingClientRect();
+  souris.x = ((evenement.clientX - cadre.left) / cadre.width) * LARGEUR_SOL;
+  souris.y = ((evenement.clientY - cadre.top) / cadre.height) * HAUTEUR_SOL;
+  if (!souris.present) {
+    souris.ancienX = souris.x;
+    souris.ancienY = souris.y;
+    souris.present = true;
+  }
+}
+
+toile.addEventListener("pointermove", suivrePointeur);
+toile.addEventListener("pointerdown", suivrePointeur);
+toile.addEventListener("pointerleave", function () { souris.present = false; });
+
+/* ---------- Finition : halo, courbe de tons, visiteurs ---------- */
+
+let scene, haloA, haloB, progFlou, progFinal;
+
+function preparerFinition() {
+  scene = creerCible(LARGEUR, HAUTEUR, false);
+  haloA = creerCible(LARGEUR / 4, HAUTEUR / 4, false);
+  haloB = creerCible(LARGEUR / 4, HAUTEUR / 4, false);
+  progFlou = creerProgramme(SOMMET_PLEIN, `
+    uniform sampler2D uSource; uniform vec2 uPas; in vec2 uv; out vec4 couleur;
+    void main() {
+      vec3 somme = texture(uSource, uv).rgb * 0.227;
+      somme += (texture(uSource, uv + uPas * 1.385).rgb + texture(uSource, uv - uPas * 1.385).rgb) * 0.316;
+      somme += (texture(uSource, uv + uPas * 3.231).rgb + texture(uSource, uv - uPas * 3.231).rgb) * 0.070;
+      couleur = vec4(somme, 1.0);
+    }`);
+  progFinal = creerProgramme(SOMMET_PLEIN, `
+    uniform sampler2D uScene, uHalo; uniform vec4 uVisiteurs[3]; uniform int uNombre; uniform float uTemps, uForceHalo;
+    in vec2 uv; out vec4 couleur;
+    void main() {
+      vec3 c = texture(uScene, uv).rgb + texture(uHalo, uv).rgb * uForceHalo;
+      c = 1.0 - exp(-c * 1.15);
+      vec2 centre = (uv - 0.5) * vec2(1.15, 1.0);
+      c *= 1.0 - 0.6 * dot(centre, centre);
+      for (int i = 0; i < 3; i++) {
+        if (i >= uNombre) { break; }
+        vec2 d = uv - uVisiteurs[i].xy;
+        d.x *= ASPECT;
+        float l = length(d);
+        c = mix(c, vec3(0.0), smoothstep(0.019, 0.015, l) * 0.9);
+        c += smoothstep(0.0025, 0.0, abs(l - 0.019)) * 0.14;
+      }
+      c += (hasard(vec3(gl_FragCoord.xy, uTemps)) - 0.5) * 0.014;
+      couleur = vec4(c, 1.0);
+    }`);
+}
+
+function flouter(source, cible, pasX, pasY) {
+  peindrePlein(progFlou, cible, function () {
+    brancher(progFlou, "uSource", 0, source);
+    gl.uniform2f(progFlou.lieu("uPas"), pasX, pasY);
+  });
+}
+
+function finir(forceHalo) {
+  const px = 1 / haloA.largeur;
+  const py = 1 / haloA.hauteur;
+  flouter(scene, haloA, px, 0);
+  flouter(haloA, haloB, 0, py);
+  flouter(haloB, haloA, px * 2.2, 0);
+  flouter(haloA, haloB, 0, py * 2.2);
+  peindrePlein(progFinal, null, function () {
+    brancher(progFinal, "uScene", 0, scene);
+    brancher(progFinal, "uHalo", 1, haloB);
+    gl.uniform4fv(progFinal.lieu("uVisiteurs"), donneesVisiteurs);
+    gl.uniform1i(progFinal.lieu("uNombre"), nombreVisiteurs);
+    gl.uniform1f(progFinal.lieu("uTemps"), temps);
+    gl.uniform1f(progFinal.lieu("uForceHalo"), forceHalo);
+  });
+}
+
+/* ---------- Points : tout ce qui pousse l'eau ou se dessine par-dessus ---------- */
+
+const MAX_POINTS = 2400;
+const PAR_POINT = 9;
+const points = new Float32Array(MAX_POINTS * PAR_POINT);
+let tableauVide, tableauPoints, tamponPoints, progPoints, sommetPoints;
+
+function preparerPoints() {
+  sommetPoints = ENTETE + `
+    layout(location = 0) in vec2 aPosition; layout(location = 1) in float aTaille;
+    layout(location = 2) in vec3 aPoussee; layout(location = 3) in vec3 aEncre;
+    uniform int uChoix; uniform float uEchelle; out vec3 teinte; out float phase; out float phase2;
+    void main() {
+      teinte = uChoix == 0 ? aPoussee : aEncre;
+      phase = aPoussee.x;
+      phase2 = aPoussee.y;
+      gl_Position = vec4(aPosition.x / 160.0 - 1.0, 1.0 - aPosition.y / 100.0, 0.0, 1.0);
+      gl_PointSize = aTaille * uEchelle;
+    }`;
+  progPoints = creerProgramme(sommetPoints, `in vec3 teinte; in float phase; out vec4 couleur;
+    void main() { float d = length(gl_PointCoord - 0.5); couleur = vec4(teinte * exp(-d * d * 18.0), 1.0); }`);
+  tableauVide = gl.createVertexArray();
+  tableauPoints = gl.createVertexArray();
+  tamponPoints = gl.createBuffer();
+  gl.bindVertexArray(tableauPoints);
+  gl.bindBuffer(gl.ARRAY_BUFFER, tamponPoints);
+  gl.bufferData(gl.ARRAY_BUFFER, points.byteLength, gl.DYNAMIC_DRAW);
+  [[0, 2, 0], [1, 1, 8], [2, 3, 12], [3, 3, 24]].forEach(function (attribut) {
+    gl.enableVertexAttribArray(attribut[0]);
+    gl.vertexAttribPointer(attribut[0], attribut[1], gl.FLOAT, false, PAR_POINT * 4, attribut[2]);
+  });
+  gl.bindVertexArray(tableauVide);
+}
+
+function ecrirePoint(rang, position, taille, poussee, couleur) {
+  const base = rang * PAR_POINT;
+  points[base] = position[0]; points[base + 1] = position[1]; points[base + 2] = taille;
+  points[base + 3] = poussee[0]; points[base + 4] = poussee[1]; points[base + 5] = 0;
+  points[base + 6] = couleur[0]; points[base + 7] = couleur[1]; points[base + 8] = couleur[2];
+}
+
+function envoyerPoints() {
+  gl.bindBuffer(gl.ARRAY_BUFFER, tamponPoints);
+  gl.bufferSubData(gl.ARRAY_BUFFER, 0, points);
+}
+
+function dessinerPoints(prog, cible, reglage) {
+  gl.useProgram(prog.programme);
+  viser(cible);
+  gl.uniform1i(prog.lieu("uChoix"), reglage.choix);
+  gl.uniform1f(prog.lieu("uEchelle"), reglage.echelle);
+  gl.bindVertexArray(tableauPoints);
+  if (reglage.opaque) {
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+  } else {
+    activerAddition(true);
+  }
+  gl.drawArrays(gl.POINTS, reglage.debut, reglage.nombre);
+  activerAddition(false);
+  gl.bindVertexArray(tableauVide);
+}
+
+/* ---------- Eau : fluide partagé par toutes les variantes ---------- */
+
+const SANS_DERIVE = [0, 0];
+
+const eau = (function () {
+  let vitesse, encre, pression, rotation, divergence;
+  let progTransport, progRotation, progTourbillon, progDivergence, progPression, progGradient, progRendu;
+
+  function preparer() {
+    vitesse = creerDouble(COLONNES, LIGNES, false);
+    pression = creerDouble(COLONNES, LIGNES, false);
+    encre = creerDouble(1024, 640, false);
+    rotation = creerCible(COLONNES, LIGNES, false);
+    divergence = creerCible(COLONNES, LIGNES, false);
+    const voisins = `
+      uniform sampler2D uChamp; uniform vec2 uGrain; in vec2 uv;
+      vec4 lire(float dx, float dy) { return texture(uChamp, uv + vec2(dx, dy) * uGrain); }`;
+    progTransport = creerProgramme(SOMMET_PLEIN, `
+      uniform sampler2D uVitesse, uSource; uniform vec2 uGrain, uDerive; uniform float uTenue; in vec2 uv; out vec4 couleur;
+      void main() { couleur = uTenue * texture(uSource, uv - (texture(uVitesse, uv).xy + uDerive) * uGrain); }`);
+    progRotation = creerProgramme(SOMMET_PLEIN, voisins + ` out vec4 couleur;
+      void main() { couleur = vec4(0.5 * (lire(1.0, 0.0).y - lire(-1.0, 0.0).y - lire(0.0, 1.0).x + lire(0.0, -1.0).x), 0.0, 0.0, 1.0); }`);
+    progTourbillon = creerProgramme(SOMMET_PLEIN, voisins + ` uniform sampler2D uVitesse; uniform float uTourbillon; out vec4 couleur;
+      void main() {
+        float centre = lire(0.0, 0.0).x;
+        vec2 force = 0.5 * vec2(abs(lire(0.0, 1.0).x) - abs(lire(0.0, -1.0).x), abs(lire(1.0, 0.0).x) - abs(lire(-1.0, 0.0).x));
+        force = force / (length(force) + 0.0001) * uTourbillon * centre;
+        force.y *= -1.0;
+        couleur = vec4(texture(uVitesse, uv).xy + force, 0.0, 1.0);
+      }`);
+    progDivergence = creerProgramme(SOMMET_PLEIN, voisins + ` out vec4 couleur;
+      void main() { couleur = vec4(0.5 * (lire(1.0, 0.0).x - lire(-1.0, 0.0).x + lire(0.0, 1.0).y - lire(0.0, -1.0).y), 0.0, 0.0, 1.0); }`);
+    progPression = creerProgramme(SOMMET_PLEIN, voisins + ` uniform sampler2D uDivergence; out vec4 couleur;
+      void main() { couleur = vec4((lire(-1.0, 0.0).x + lire(1.0, 0.0).x + lire(0.0, -1.0).x + lire(0.0, 1.0).x - texture(uDivergence, uv).x) * 0.25, 0.0, 0.0, 1.0); }`);
+    progGradient = creerProgramme(SOMMET_PLEIN, voisins + ` uniform sampler2D uVitesse; out vec4 couleur;
+      void main() { couleur = vec4(texture(uVitesse, uv).xy - vec2(lire(1.0, 0.0).x - lire(-1.0, 0.0).x, lire(0.0, 1.0).x - lire(0.0, -1.0).x), 0.0, 1.0); }`);
+    progRendu = creerProgramme(SOMMET_PLEIN, `
+      uniform sampler2D uEncre, uSous; uniform int uMode; uniform float uGain, uTemps; uniform vec3 uFond; in vec2 uv; out vec4 couleur;
+      float lumiere(vec3 c) { return dot(c, vec3(0.3, 0.5, 0.2)); }
+      void main() {
+        vec3 d = texture(uEncre, uv).rgb;
+        vec2 sol = uv * vec2(ASPECT, 1.0);
+        float l0 = lumiere(d);
+        if (uMode == 1) {
+          float veine = nuage(sol * 7.0 + d.r * 0.6);
+          float fissure = pow(1.0 - abs(veine * 2.0 - 1.0), 7.0);
+          float braise = fissure * 0.05 * (0.6 + 0.4 * sin(uTemps * 0.02 + veine * 25.0));
+          float chaleur = d.r * (0.5 + 1.9 * fissure) + braise;
+          vec3 c = vec3(1.5, 0.18, 0.02) * smoothstep(0.0, 0.45, chaleur);
+          c += vec3(1.3, 0.75, 0.08) * smoothstep(0.3, 1.1, chaleur);
+          c += vec3(0.9, 0.95, 0.8) * smoothstep(0.9, 2.2, chaleur);
+          couleur = vec4(c * (0.75 + 0.5 * nuage(sol * 22.0)) + uFond, 1.0);
+          return;
+        }
+        if (uMode == 6) {
+          vec4 grand = cellules(sol * 6.0 + nuage(sol * 3.0) * 0.8);
+          vec4 petit = cellules(sol * 19.0 + 3.0);
+          float fente = (1.0 - smoothstep(0.0, 0.05, grand.y - grand.x)) * smoothstep(0.02, 0.2, l0);
+          fente += (1.0 - smoothstep(0.0, 0.07, petit.y - petit.x)) * smoothstep(0.25, 0.8, l0) * 0.7;
+          float givre = nuage(sol * 30.0) * nuage(sol * 7.0);
+          vec3 c = vec3(0.5, 0.75, 1.0) * givre * 0.09 + vec3(0.35, 0.85, 1.0) * fente * 1.8;
+          c += vec3(0.0, 0.25, 0.6) * smoothstep(0.1, 1.2, l0) * 0.6;
+          couleur = vec4(c + uFond, 1.0);
+          return;
+        }
+        if (uMode == 8) {
+          float t = uTemps * 0.012;
+          vec2 grain = vec2(1.0 / 1024.0, 1.0 / 640.0) * 1.5;
+          vec2 remous = vec2(l0 - lumiere(texture(uEncre, uv + vec2(grain.x, 0.0)).rgb), l0 - lumiere(texture(uEncre, uv + vec2(0.0, grain.y)).rgb));
+          vec2 fil = vec2(nuage(vec2(sol.x * 6.0 - t * 5.0, sol.y * 20.0)), nuage(vec2(sol.x * 6.0 - t * 5.0 + 9.0, sol.y * 20.0 + 4.0))) - 0.48;
+          vec2 pente = fil * 0.5 + remous * 3.0;
+          vec2 solVu = sol + pente * 0.03;
+          vec4 galet = cellules(solVu * 17.0 + nuage(solVu * 5.0) * 0.9);
+          float dome = smoothstep(0.0, 0.3, galet.y - galet.x) * (1.0 - 0.5 * galet.x);
+          float nuance = hasard(vec3(floor(galet.zw * 31.0), 4.0));
+          vec3 pierre = mix(vec3(0.1, 0.11, 0.1), vec3(0.24, 0.19, 0.12), nuance) * (0.12 + 1.0 * dome);
+          pierre *= 0.75 + 0.5 * nuage(solVu * 40.0);
+          vec3 c = pierre * vec3(0.45, 0.8, 0.85) + vec3(0.0, 0.03, 0.045);
+          vec4 sous = texture(uSous, uv + pente * 0.02);
+          c = c * (1.0 - sous.a) + sous.rgb;
+          vec3 normale = normalize(vec3(pente * 2.2, 1.0));
+          float nuages = nuage(sol * 0.9 + normale.xy * 2.5);
+          c = mix(c, mix(vec3(0.2, 0.33, 0.4), vec3(0.8, 0.85, 0.85), nuages * nuages), clamp(0.1 + 0.5 * length(normale.xy), 0.0, 0.7));
+          c += vec3(1.0, 0.97, 0.9) * pow(max(dot(normale, normalize(vec3(-0.3, 0.35, 0.9))), 0.0), 90.0) * 1.2;
+          float ecume = smoothstep(0.03, 0.6, l0) * (0.55 + 0.75 * nuage(vec2(sol.x * 30.0 - t * 12.0, sol.y * 30.0)));
+          couleur = vec4(c + vec3(0.8, 0.95, 1.0) * ecume * 1.1 + uFond, 1.0);
+          return;
+        }
+        vec2 g = vec2(1.0 / 1024.0, 1.0 / 640.0) * 1.5;
+        vec3 normale = normalize(vec3(l0 - lumiere(texture(uEncre, uv + vec2(g.x, 0.0)).rgb), l0 - lumiere(texture(uEncre, uv + vec2(0.0, g.y)).rgb), 0.05));
+        vec3 soleil = normalize(vec3(-0.45, 0.55, 0.7));
+        float relief = 0.72 + 0.6 * max(dot(normale, soleil), 0.0);
+        float reflet = pow(max(dot(normale, normalize(soleil + vec3(0.0, 0.0, 1.0))), 0.0), 40.0);
+        vec3 c = d * uGain * relief + vec3(0.7, 0.85, 1.0) * reflet * min(l0 * 4.0, 1.0) * 0.45;
+        couleur = vec4(c + uFond, 1.0);
+      }`);
+  }
+
+  function reinitialiser() {
+    [vitesse.lu, vitesse.ecrit, pression.lu, pression.ecrit, encre.lu, encre.ecrit].forEach(function (cible) { vider(cible, [0, 0, 0, 1]); });
+  }
+
+  function calculer(prog, cible, champ, autre, reglage) {
+    peindrePlein(prog, cible, function () {
+      brancher(prog, "uChamp", 0, champ);
+      gl.uniform2f(prog.lieu("uGrain"), 1 / COLONNES, 1 / LIGNES);
+      if (autre) { brancher(prog, autre[0], 1, autre[1]); }
+      if (reglage) { reglage(); }
+    });
+  }
+
+  function transporter(paire, tenue, derive) {
+    peindrePlein(progTransport, paire.ecrit, function () {
+      brancher(progTransport, "uVitesse", 0, vitesse.lu);
+      brancher(progTransport, "uSource", 1, paire.lu);
+      gl.uniform2f(progTransport.lieu("uGrain"), 1 / COLONNES, 1 / LIGNES);
+      gl.uniform1f(progTransport.lieu("uTenue"), tenue);
+      gl.uniform2fv(progTransport.lieu("uDerive"), derive);
+    });
+    paire.echanger();
+  }
+
+  function pousser(nombre) {
+    dessinerPoints(progPoints, vitesse.lu, { choix: 0, echelle: 0.5, debut: 0, nombre: nombre });
+    dessinerPoints(progPoints, encre.lu, { choix: 1, echelle: 1.0, debut: 0, nombre: nombre });
+  }
+
+  function avancer(reglage) {
+    calculer(progRotation, rotation, vitesse.lu, null, null);
+    calculer(progTourbillon, vitesse.ecrit, rotation, ["uVitesse", vitesse.lu], function () {
+      gl.uniform1f(progTourbillon.lieu("uTourbillon"), reglage.tourbillon);
+    });
+    vitesse.echanger();
+    calculer(progDivergence, divergence, vitesse.lu, null, null);
+    for (let tour = 0; tour < 18; tour += 1) {
+      calculer(progPression, pression.ecrit, pression.lu, ["uDivergence", divergence], null);
+      pression.echanger();
+    }
+    calculer(progGradient, vitesse.ecrit, pression.lu, ["uVitesse", vitesse.lu], null);
+    vitesse.echanger();
+    const derive = reglage.derive || SANS_DERIVE;
+    transporter(vitesse, reglage.tenueVitesse, derive);
+    transporter(encre, reglage.tenueEncre, derive);
+  }
+
+  function rendre(reglage) {
+    peindrePlein(progRendu, scene, function () {
+      brancher(progRendu, "uEncre", 0, encre.lu);
+      gl.uniform1i(progRendu.lieu("uMode"), reglage.mode);
+      gl.uniform1f(progRendu.lieu("uGain"), reglage.gain);
+      gl.uniform1f(progRendu.lieu("uTemps"), temps);
+      gl.uniform3fv(progRendu.lieu("uFond"), reglage.fond);
+      brancher(progRendu, "uSous", 1, sous);
+    });
+  }
+
+  function lireVitesse() { return vitesse.lu; }
+
+  return { preparer: preparer, reinitialiser: reinitialiser, pousser: pousser, avancer: avancer, rendre: rendre, lireVitesse: lireVitesse };
+}());
+
+/* ---------- Plancton : 262 000 grains portés par l'eau, qui s'allument quand elle bouge ---------- */
+
+const plancton = (function () {
+  const COTE = 512;
+  let etat, progGrains, progDessin, depart = true;
+
+  function preparer() {
+    etat = creerDouble(COTE, COTE, true);
+    progGrains = creerProgramme(SOMMET_PLEIN, `
+      uniform sampler2D uEtat, uVitesse; uniform float uTemps, uDeclin, uSeuil; uniform vec2 uDerive; uniform int uDepart; out vec4 sortie;
+      void main() {
+        vec4 e = texelFetch(uEtat, ivec2(gl_FragCoord.xy), 0);
+        float h = hasard(vec3(gl_FragCoord.xy, uTemps));
+        bool dehors = e.x < 0.0 || e.x > 1.0 || e.y < 0.0 || e.y > 1.0;
+        if (uDepart == 1 || dehors || h < 0.0012) {
+          sortie = vec4(hasard(vec3(gl_FragCoord.xy, uTemps + 1.0)), hasard(vec3(gl_FragCoord.yx, uTemps + 5.0)), 0.0, 0.0);
+          return;
+        }
+        vec2 v = texture(uVitesse, e.xy).xy;
+        vec2 derive = vec2(hasard(vec3(gl_FragCoord.xy, uTemps + 2.0)), hasard(vec3(gl_FragCoord.xy, uTemps + 3.0))) - 0.5;
+        vec2 p = e.xy + (v + uDerive) * vec2(1.0 / ${COLONNES}.0, 1.0 / ${LIGNES}.0) + derive * 0.0007;
+        float eveil = max(e.z * uDeclin, smoothstep(uSeuil, uSeuil * 5.0, length(v)));
+        sortie = vec4(p, eveil, 0.0);
+      }`);
+    progDessin = creerProgramme(ENTETE + `
+      uniform sampler2D uEtat; uniform float uTemps, uBase, uGain; uniform vec3 uFroid, uChaud; out vec3 teinte;
+      void main() {
+        ivec2 case_ = ivec2(gl_VertexID % ${COTE}, gl_VertexID / ${COTE});
+        vec4 e = texelFetch(uEtat, case_, 0);
+        float h = hasard(vec3(vec2(case_), 3.0));
+        float eclat = pow(h, 5.0);
+        float scintillement = 0.65 + 0.35 * sin(uTemps * 0.07 + h * 50.0);
+        teinte = mix(uFroid, uChaud, e.z) * (uBase * (0.3 + eclat * 2.0) * scintillement + e.z * uGain * (0.4 + h));
+        gl_Position = vec4(e.xy * 2.0 - 1.0, 0.0, 1.0);
+        gl_PointSize = 1.3 + eclat * 2.5 + e.z * 2.6;
+      }`, `in vec3 teinte; out vec4 couleur;
+      void main() { float d = length(gl_PointCoord - 0.5); couleur = vec4(teinte * exp(-d * d * 14.0), 1.0); }`);
+  }
+
+  function reinitialiser() { depart = true; }
+
+  function avancer(reglage) {
+    peindrePlein(progGrains, etat.ecrit, function () {
+      brancher(progGrains, "uEtat", 0, etat.lu);
+      brancher(progGrains, "uVitesse", 1, eau.lireVitesse());
+      gl.uniform1f(progGrains.lieu("uTemps"), temps);
+      gl.uniform1f(progGrains.lieu("uDeclin"), reglage.declin);
+      gl.uniform1f(progGrains.lieu("uSeuil"), reglage.seuil);
+      gl.uniform2fv(progGrains.lieu("uDerive"), reglage.derive || SANS_DERIVE);
+      gl.uniform1i(progGrains.lieu("uDepart"), depart ? 1 : 0);
+    });
+    etat.echanger();
+    depart = false;
+  }
+
+  function dessiner(reglage) {
+    gl.useProgram(progDessin.programme);
+    viser(scene);
+    brancher(progDessin, "uEtat", 0, etat.lu);
+    gl.uniform1f(progDessin.lieu("uTemps"), temps);
+    gl.uniform1f(progDessin.lieu("uBase"), reglage.base);
+    gl.uniform1f(progDessin.lieu("uGain"), reglage.gain);
+    gl.uniform3fv(progDessin.lieu("uFroid"), reglage.froid);
+    gl.uniform3fv(progDessin.lieu("uChaud"), reglage.chaud);
+    activerAddition(true);
+    gl.drawArrays(gl.POINTS, 0, COTE * COTE);
+    activerAddition(false);
+  }
+
+  return { preparer: preparer, reinitialiser: reinitialiser, avancer: avancer, dessiner: dessiner };
+}());
+
+/* ---------- Ce que les visiteurs versent dans l'eau ---------- */
+
+function ecrireVisiteurs(debut, reglage) {
+  for (let n = 0; n < 3; n += 1) {
+    const visiteur = visiteursActuels[n];
+    if (!visiteur) {
+      ecrirePoint(debut + n, [-999, -999], 0, [0, 0], [0, 0, 0]);
+      continue;
+    }
+    const allure = Math.min(Math.hypot(visiteur.vx, visiteur.vy), 3);
+    const dose = allure * reglage.dose;
+    const couleur = reglage.couleurs[n % reglage.couleurs.length];
+    ecrirePoint(debut + n, [visiteur.x, visiteur.y], reglage.taille,
+      [visiteur.vx * reglage.poussee, -visiteur.vy * reglage.poussee],
+      [couleur[0] * dose, couleur[1] * dose, couleur[2] * dose]);
+  }
+}
+
+function ecrireCourants(debut, nombre, reglage) {
+  for (let n = 0; n < nombre; n += 1) {
+    const t = temps * 0.004 + n * 2.1;
+    const x = LARGEUR_SOL * (0.5 + 0.42 * Math.sin(t * 1.3 + n));
+    const y = HAUTEUR_SOL * (0.5 + 0.4 * Math.cos(t * 0.9 + n * 1.7));
+    const vx = Math.cos(t * 1.3 + n) * reglage.poussee;
+    const vy = Math.sin(t * 0.9 + n * 1.7) * reglage.poussee;
+    ecrirePoint(debut + n, [x, y], reglage.taille, [vx, vy], reglage.couleur);
+  }
+}
+
+/* ---------- Ondes : la surface du lac ---------- */
+
+const ondes = (function () {
+  let etat, progOndes, progLac;
+
+  function preparer() {
+    etat = creerDouble(COLONNES, LIGNES, false);
+    progOndes = creerProgramme(SOMMET_PLEIN, `
+      uniform sampler2D uChamp; uniform vec2 uGrain; in vec2 uv; out vec4 couleur;
+      float lire(float dx, float dy) { return texture(uChamp, uv + vec2(dx, dy) * uGrain).x; }
+      void main() {
+        vec2 centre = texture(uChamp, uv).xy;
+        float autour = (lire(1.0, 0.0) + lire(-1.0, 0.0) + lire(0.0, 1.0) + lire(0.0, -1.0)) * 0.25;
+        float elan = (centre.y + (autour - centre.x) * 1.5) * 0.993;
+        couleur = vec4((centre.x + elan) * 0.9995, elan, 0.0, 1.0);
+      }`);
+    progLac = creerProgramme(SOMMET_PLEIN, `
+      uniform sampler2D uOndes, uSous; uniform float uTemps; in vec2 uv; out vec4 couleur;
+      float haut(vec2 p) { return texture(uOndes, p).x; }
+      void main() {
+        vec2 g = vec2(1.0 / ${COLONNES}.0, 1.0 / ${LIGNES}.0);
+        float ici = haut(uv);
+        float droite = haut(uv + vec2(g.x, 0.0)), gauche = haut(uv - vec2(g.x, 0.0));
+        float dessus = haut(uv + vec2(0.0, g.y)), dessous = haut(uv - vec2(0.0, g.y));
+        vec2 sol = uv * vec2(ASPECT, 1.0);
+        float t = uTemps * 0.004;
+        vec2 brise = (vec2(nuage(sol * 14.0 + vec2(t, 0.0)), nuage(sol * 14.0 + vec2(5.0, t))) - 0.48) * 0.012;
+        vec2 pente = vec2(droite - gauche, dessus - dessous) + brise;
+        vec2 vue = uv + pente * 0.12;
+        vec2 solVu = vue * vec2(ASPECT, 1.0);
+        float profondeur = nuage(solVu * 1.2 + 3.0);
+        vec3 c = mix(vec3(0.0, 0.06, 0.08), vec3(0.04, 0.2, 0.16), profondeur) * (0.8 + 0.5 * nuage(solVu * 11.0));
+        float filets = pow(1.0 - abs(nuage(solVu * 4.0 + vec2(t * 1.5, -t)) * 2.0 - 1.0), 5.0);
+        c += vec3(0.3, 0.6, 0.45) * filets * 0.16 * (0.3 + profondeur);
+        c += vec3(0.4, 0.8, 0.6) * max(4.0 * ici - droite - gauche - dessus - dessous, 0.0) * 1.5;
+        vec4 sous = texture(uSous, vue);
+        c = c * (1.0 - sous.a) + sous.rgb * vec3(0.75, 0.95, 0.9);
+        vec3 normale = normalize(vec3(-pente * 30.0, 1.0));
+        float nuages = nuage(sol * 0.9 + normale.xy * 2.0 + vec2(t * 0.3, 0.0));
+        vec3 ciel = mix(vec3(0.16, 0.3, 0.36), vec3(0.95, 0.88, 0.72), nuages * nuages * 1.6);
+        c = mix(c, ciel, clamp(0.1 + 0.7 * length(normale.xy), 0.0, 0.8));
+        c += vec3(1.0, 0.95, 0.8) * pow(max(dot(normale, normalize(vec3(-0.3, 0.35, 0.9))), 0.0), 120.0) * 1.6;
+        couleur = vec4(c, 1.0);
+      }`);
+  }
+
+  function reinitialiser() {
+    vider(etat.lu, [0, 0, 0, 1]);
+    vider(etat.ecrit, [0, 0, 0, 1]);
+  }
+
+  function pousser(nombre) {
+    dessinerPoints(progPoints, etat.lu, { choix: 1, echelle: 0.5, debut: 0, nombre: nombre });
+  }
+
+  function avancer() {
+    for (let tour = 0; tour < 2; tour += 1) {
+      peindrePlein(progOndes, etat.ecrit, function () {
+        brancher(progOndes, "uChamp", 0, etat.lu);
+        gl.uniform2f(progOndes.lieu("uGrain"), 1 / COLONNES, 1 / LIGNES);
+      });
+      etat.echanger();
+    }
+  }
+
+  function rendre() {
+    peindrePlein(progLac, scene, function () {
+      brancher(progLac, "uOndes", 0, etat.lu);
+      brancher(progLac, "uSous", 1, sous);
+      gl.uniform1f(progLac.lieu("uTemps"), temps);
+    });
+  }
+
+  return { preparer: preparer, reinitialiser: reinitialiser, pousser: pousser, avancer: avancer, rendre: rendre };
+}());
+
+/* ---------- Décor : les formes des habitants de chaque élément ---------- */
+
+let progCarpe, progPoisson, progNenuphar, progOmbre, progRoche, progBulle, progFeuille, sous;
+
+const ENTREES_FORME = `in vec3 teinte; in float phase; in float phase2; out vec4 couleur;
+  vec2 orienter() {
+    vec2 q = (gl_PointCoord - 0.5) * 2.0;
+    float c = cos(phase), s = sin(phase);
+    return vec2(dot(q, vec2(c, s)), dot(q, vec2(-s, c)));
+  }`;
+
+const FORME_POISSON = ENTREES_FORME + `
+  vec3 poisson() {
+    vec2 q = orienter();
+    q.y -= sin(phase2 - q.x * 3.5) * 0.11 * smoothstep(0.35, -0.9, q.x);
+    float profil = 0.2 * smoothstep(-0.7, -0.05, q.x) * smoothstep(0.92, 0.5, q.x) + 0.035 * step(-0.72, q.x) * step(q.x, 0.0);
+    float queue = 0.2 * smoothstep(-0.6, -0.95, q.x) * step(-0.97, q.x);
+    float nageoires = 0.085 * exp(-pow((q.x - 0.25) / 0.09, 2.0));
+    return vec3(q, max(profil + nageoires, queue));
+  }
+  float corpsPoisson(vec3 p) { return smoothstep(p.z, p.z - 0.045, abs(p.y)) * step(0.001, p.z); }`;
+
+function preparerDecor() {
+  sous = creerCible(LARGEUR / 2, HAUTEUR / 2, false);
+  progOmbre = creerProgramme(sommetPoints, ENTREES_FORME + `
+    void main() { couleur = vec4(0.0, 0.0, 0.0, smoothstep(0.95, 0.55, length((gl_PointCoord - 0.5) * 2.0)) * 0.6); }`);
+  progCarpe = creerProgramme(sommetPoints, FORME_POISSON + `
+    void main() {
+      vec3 p = poisson();
+      float tache = smoothstep(0.45, 0.55, bruit(vec2(p.x * 2.6 + teinte.x * 40.0, p.y * 5.0 + teinte.y * 40.0)));
+      vec3 blanc = vec3(0.95, 0.9, 0.82);
+      vec3 orange = vec3(1.0, 0.3, 0.03);
+      vec3 robe = teinte.z > 0.72 ? orange : mix(blanc, orange, tache);
+      if (teinte.z < 0.14) { robe = mix(robe, vec3(0.03), smoothstep(0.6, 0.7, bruit(vec2(p.x * 5.0 + 9.0, p.y * 9.0) + teinte.xy * 20.0))); }
+      robe *= 0.7 + 0.3 * smoothstep(p.z, 0.0, abs(p.y));
+      couleur = vec4(robe * 0.85, corpsPoisson(p) * 0.94);
+    }`);
+  progPoisson = creerProgramme(sommetPoints, FORME_POISSON + `
+    void main() {
+      float corps = corpsPoisson(poisson());
+      couleur = vec4(teinte * corps, corps);
+    }`);
+  progNenuphar = creerProgramme(sommetPoints, ENTREES_FORME + `
+    void main() {
+      vec2 q = orienter();
+      float r = length(q);
+      float angle = atan(q.y, q.x);
+      float disque = smoothstep(0.92, 0.86, r);
+      float entaille = max(smoothstep(0.1, 0.17, abs(angle)), smoothstep(0.22, 0.1, r));
+      vec3 feuille = teinte * (0.8 + 0.2 * cos(angle * 14.0)) * (0.7 + 0.4 * r);
+      float alpha = disque * entaille;
+      if (phase2 > 0.5) {
+        float rayon = 0.36 + 0.13 * cos(angle * 8.0 + 1.0);
+        float petales = smoothstep(rayon, rayon - 0.08, r);
+        feuille = mix(feuille, vec3(1.0, 0.6, 0.8) * (0.6 + 1.2 * r), petales);
+        feuille = mix(feuille, vec3(1.0, 0.8, 0.2), smoothstep(0.12, 0.06, r));
+        alpha = max(alpha, petales);
+      }
+      couleur = vec4(feuille, alpha * 0.97);
+    }`);
+  progRoche = creerProgramme(sommetPoints, ENTREES_FORME + `
+    void main() {
+      vec2 q = orienter();
+      float r = length(q);
+      float bord = 0.5 + 0.3 * bruit(q / (r + 0.001) * 1.7 + teinte.x * 30.0);
+      float dedans = smoothstep(bord, bord - 0.05, r);
+      float lisiere = smoothstep(bord - 0.2, bord, r) * dedans;
+      float fissure = pow(1.0 - abs(nuage(q * 3.0 + teinte.x * 20.0) * 2.0 - 1.0), 8.0);
+      vec3 pierre = vec3(0.04, 0.03, 0.032) * (0.5 + 1.0 * bruit(q * 9.0 + teinte.x * 5.0));
+      vec3 c = pierre + vec3(1.4, 0.35, 0.03) * (lisiere * 0.8 + fissure * 0.22);
+      float lueur = smoothstep(bord + 0.28, bord, r) * (1.0 - dedans);
+      couleur = vec4(mix(vec3(1.3, 0.3, 0.02), c, dedans), max(dedans, lueur * 0.25));
+    }`);
+  progBulle = creerProgramme(sommetPoints, ENTREES_FORME + `
+    void main() {
+      vec2 q = (gl_PointCoord - 0.5) * 2.0;
+      float r = length(q);
+      float rayon = 0.22 + 0.6 * phase;
+      float dome = smoothstep(rayon, rayon - 0.08, r);
+      float bord = exp(-pow((r - rayon + 0.05) / 0.06, 2.0));
+      float reflet = exp(-dot(q + rayon * 0.35, q + rayon * 0.35) * 60.0);
+      vec3 c = vec3(1.3, 0.3, 0.03) * dome * (0.25 + 0.5 * phase) + vec3(1.4, 0.8, 0.2) * bord * (0.3 + 0.8 * phase) + vec3(1.0, 0.9, 0.6) * reflet * dome;
+      couleur = vec4(c, 1.0);
+    }`);
+  progFeuille = creerProgramme(sommetPoints, ENTREES_FORME + `
+    void main() {
+      vec2 q = orienter();
+      float largeur = 0.42 * pow(sin(clamp((q.x + 0.85) / 1.7, 0.0, 1.0) * 3.1416), 0.8);
+      float forme = smoothstep(largeur, largeur - 0.07, abs(q.y)) * step(0.001, largeur);
+      float nervure = max(smoothstep(0.04, 0.0, abs(q.y)), 0.5 * smoothstep(0.08, 0.0, abs(fract(q.x * 3.5 - abs(q.y) * 2.5) - 0.5)));
+      couleur = vec4(teinte * (1.0 - 0.45 * nervure) * (0.85 + 0.3 * q.y), forme * 0.95);
+    }`);
+}
+
+function effacerPoint(rang) {
+  ecrirePoint(rang, [-999, -999], 0, [0, 0], [0, 0, 0]);
+}
+
+function tournerVers(nageur, angleVise, force) {
+  nageur.cap += Math.atan2(Math.sin(angleVise - nageur.cap), Math.cos(angleVise - nageur.cap)) * force;
+}
+
+/* ---------- Nageurs : tout ce qui se déplace seul (carpes, bancs, truites) ---------- */
+
+function creerNageurs(reglage) {
+  const liste = [];
+
+  function reinitialiser() {
+    liste.length = 0;
+    for (let i = 0; i < reglage.nombre; i += 1) {
+      liste.push({
+        x: Math.random() * LARGEUR_SOL, y: Math.random() * HAUTEUR_SOL, cap: Math.random() * Math.PI * 2,
+        nage: Math.random() * 6.28, peur: 0, sursaut: false, allure: 0,
+        taille: reglage.taille[0] + Math.random() * reglage.taille[1], teinte: reglage.teinte()
+      });
+    }
+  }
+
+  function reagir(nageur) {
+    const peurAvant = nageur.peur;
+    nageur.peur *= 0.97;
+    visiteursActuels.forEach(function (visiteur) {
+      const dx = nageur.x - visiteur.x;
+      const dy = nageur.y - visiteur.y;
+      const distance = Math.hypot(dx, dy);
+      const immobile = Math.hypot(visiteur.vx, visiteur.vy) < 0.1;
+      if (reglage.craintif && !immobile && distance < reglage.rayon) {
+        tournerVers(nageur, Math.atan2(dy, dx), 0.25);
+        nageur.peur = 1;
+      } else if ((immobile || !reglage.craintif) && distance > 14 && distance < 110) {
+        tournerVers(nageur, Math.atan2(-dy, -dx), reglage.attrait);
+      }
+    });
+    const horsZone = nageur.x < 18 || nageur.x > LARGEUR_SOL - 18 || nageur.y < 18 || nageur.y > HAUTEUR_SOL - 18;
+    if (horsZone) { tournerVers(nageur, Math.atan2(HAUTEUR_SOL / 2 - nageur.y, LARGEUR_SOL / 2 - nageur.x), 0.05); }
+    nageur.sursaut = peurAvant < 0.3 && nageur.peur === 1;
+  }
+
+  function suivreGuide(nageur, rang) {
+    const guide = liste[(rang + 1) % liste.length];
+    const dx = guide.x - nageur.x;
+    const dy = guide.y - nageur.y;
+    if (Math.hypot(dx, dy) < 70) {
+      tournerVers(nageur, guide.cap, 0.05);
+      tournerVers(nageur, Math.atan2(dy, dx), 0.025);
+    }
+  }
+
+  function nager(nageur) {
+    nageur.cap += (Math.random() - 0.5) * 0.06;
+    if (reglage.face !== undefined && nageur.peur < 0.2) { tournerVers(nageur, reglage.face, 0.08); }
+    nageur.allure = reglage.calme + nageur.peur * reglage.fuite;
+    nageur.x += Math.cos(nageur.cap) * nageur.allure;
+    nageur.y += Math.sin(nageur.cap) * nageur.allure;
+    nageur.nage += 0.12 + nageur.peur * 0.4;
+  }
+
+  function avancer() {
+    liste.forEach(function (nageur, rang) {
+      reagir(nageur);
+      if (reglage.banc) { suivreGuide(nageur, rang); }
+      nager(nageur);
+    });
+  }
+
+  function ecrireRemous(debut) {
+    liste.forEach(function (nageur, i) {
+      if (nageur.sursaut) {
+        ecrirePoint(debut + i, [nageur.x, nageur.y], 24, [0, 0], [-0.5, 0, 0]);
+      } else {
+        effacerPoint(debut + i);
+      }
+    });
+  }
+
+  function ecrireSillages(debut, sillage) {
+    liste.forEach(function (nageur, i) {
+      const elan = nageur.allure * sillage.poussee;
+      const dose = 1 + nageur.peur * 2;
+      ecrirePoint(debut + i, [nageur.x, nageur.y], sillage.taille, [Math.cos(nageur.cap) * elan, -Math.sin(nageur.cap) * elan],
+        [sillage.encre[0] * dose, sillage.encre[1] * dose, sillage.encre[2] * dose]);
+    });
+  }
+
+  function ecrireCorps(debut) {
+    liste.forEach(function (nageur, i) {
+      ecrirePoint(debut + i, [nageur.x, nageur.y], nageur.taille, [nageur.cap, nageur.nage], nageur.teinte);
+    });
+  }
+
+  return { NOMBRE: reglage.nombre, reinitialiser: reinitialiser, avancer: avancer, ecrireRemous: ecrireRemous, ecrireSillages: ecrireSillages, ecrireCorps: ecrireCorps };
+}
+
+/* ---------- Flotteurs : tout ce qui dérive et s'écarte devant les pieds (nénuphars, rochers, feuilles) ---------- */
+
+function creerFlotteurs(reglage) {
+  const liste = [];
+
+  function reinitialiser() {
+    liste.length = 0;
+    for (let i = 0; i < reglage.nombre; i += 1) {
+      const place = reglage.placer(i);
+      liste.push({
+        x: place[0], y: place[1], vx: 0, vy: 0, angle: Math.random() * 6.28,
+        taille: reglage.taille[0] + Math.random() * reglage.taille[1], marque: reglage.marquer(i), teinte: reglage.teinte()
+      });
+    }
+  }
+
+  function repousser(flotteur, autreX, autreY, portee, force) {
+    const dx = flotteur.x - autreX;
+    const dy = flotteur.y - autreY;
+    const distance = Math.hypot(dx, dy) + 0.001;
+    if (distance < portee) {
+      flotteur.vx += (dx / distance) * (1 - distance / portee) * force;
+      flotteur.vy += (dy / distance) * (1 - distance / portee) * force;
+    }
+  }
+
+  function garderDansLeCadre(flotteur) {
+    if (reglage.courant > 0) {
+      if (flotteur.x > LARGEUR_SOL + 12) {
+        flotteur.x = -12;
+        flotteur.y = Math.random() * HAUTEUR_SOL;
+      }
+      return;
+    }
+    if (flotteur.x < 14) { flotteur.vx += 0.02; }
+    if (flotteur.x > LARGEUR_SOL - 14) { flotteur.vx -= 0.02; }
+    if (flotteur.y < 14) { flotteur.vy += 0.02; }
+    if (flotteur.y > HAUTEUR_SOL - 14) { flotteur.vy -= 0.02; }
+  }
+
+  function deriver(flotteur, rang) {
+    visiteursActuels.forEach(function (visiteur) { repousser(flotteur, visiteur.x, visiteur.y, 30, 0.22); });
+    liste.forEach(function (autre) {
+      if (autre !== flotteur) { repousser(flotteur, autre.x, autre.y, (flotteur.taille + autre.taille) / 8.5, 0.05); }
+    });
+    flotteur.vx += Math.sin(temps * 0.004 + rang) * 0.0006 + (reglage.courant - flotteur.vx) * 0.035;
+    flotteur.vy += Math.cos(temps * 0.003 + rang * 2.0) * 0.0006 - flotteur.vy * 0.035;
+    garderDansLeCadre(flotteur);
+    flotteur.x += flotteur.vx;
+    flotteur.y += flotteur.vy;
+    flotteur.angle += (flotteur.vx - reglage.courant) * 0.03 + 0.0008 + reglage.courant * 0.004 * Math.sin(rang);
+  }
+
+  function ecrireOmbres(debut) {
+    liste.forEach(function (flotteur, i) {
+      ecrirePoint(debut + i, [flotteur.x + 2.5, flotteur.y + 2.5], flotteur.taille, [0, 0], [0, 0, 0]);
+    });
+  }
+
+  function ecrire(debut) {
+    liste.forEach(function (flotteur, i) {
+      deriver(flotteur, i);
+      ecrirePoint(debut + i, [flotteur.x, flotteur.y], flotteur.taille, [flotteur.angle, flotteur.marque], flotteur.teinte);
+    });
+  }
+
+  return { NOMBRE: reglage.nombre, reinitialiser: reinitialiser, ecrire: ecrire, ecrireOmbres: ecrireOmbres };
+}
+
+function placerAuHasard() {
+  return [20 + Math.random() * (LARGEUR_SOL - 40), 20 + Math.random() * (HAUTEUR_SOL - 40)];
+}
+
+function placerEnAmas(rang) {
+  const amas = rang % 4;
+  return [LARGEUR_SOL * (0.15 + 0.23 * amas) + (Math.random() - 0.5) * 60, HAUTEUR_SOL * (amas % 2 === 0 ? 0.28 : 0.72) + (Math.random() - 0.5) * 55];
+}
+
+function sansMarque() { return 0; }
+
+/* ---------- Les habitants ---------- */
+
+const carpes = creerNageurs({ nombre: 24, taille: [56, 26], calme: 0.22, fuite: 1.5, rayon: 42, attrait: 0.02, craintif: true,
+  teinte: function () { return [Math.random(), Math.random(), Math.random()]; } });
+const nenuphars = creerFlotteurs({ nombre: 16, taille: [58, 44], courant: 0, placer: placerEnAmas,
+  marquer: function (rang) { return rang % 3 === 0 ? 1 : 0; },
+  teinte: function () { return [0.09, 0.36 + Math.random() * 0.16, 0.13]; } });
+
+const bancOcean = creerNageurs({ nombre: 70, taille: [30, 14], calme: 0.7, fuite: 1.6, rayon: 40, attrait: 0.02, craintif: true, banc: true,
+  teinte: function () { return [0.2, 0.75 + Math.random() * 0.35, 1.1]; } });
+
+const ombresGlace = creerNageurs({ nombre: 9, taille: [90, 50], calme: 0.3, fuite: 0, rayon: 0, attrait: 0.03, craintif: false,
+  teinte: function () { return [0.03, 0.1, 0.18]; } });
+
+const truites = creerNageurs({ nombre: 9, taille: [56, 22], calme: 0.03, fuite: 1.8, rayon: 34, attrait: 0, craintif: true, face: Math.PI,
+  teinte: function () { return [0.02, 0.035, 0.03]; } });
+const feuilles = creerFlotteurs({ nombre: 14, taille: [40, 22], courant: 0.8, placer: placerAuHasard, marquer: sansMarque,
+  teinte: function () { return Math.random() < 0.5 ? [0.9, 0.38, 0.04] : [0.85, 0.62, 0.06]; } });
+
+const roches = creerFlotteurs({ nombre: 8, taille: [110, 80], courant: 0, placer: placerAuHasard, marquer: sansMarque,
+  teinte: function () { return [Math.random(), 0, 0]; } });
+
+/* ---------- Bulles de lave : elles gonflent puis éclatent, plus vite si on s'approche ---------- */
+
+const bulles = (function () {
+  const NOMBRE = 9;
+  const liste = [];
+
+  function naitre(bulle) {
+    const place = placerAuHasard();
+    bulle.x = place[0];
+    bulle.y = place[1];
+    bulle.age = 0;
+    bulle.duree = 160 + Math.random() * 320;
+    bulle.taille = 34 + Math.random() * 40;
+  }
+
+  function reinitialiser() {
+    liste.length = 0;
+    for (let i = 0; i < NOMBRE; i += 1) {
+      const bulle = {};
+      naitre(bulle);
+      bulle.age = Math.random() * bulle.duree;
+      liste.push(bulle);
+    }
+  }
+
+  function estTouchee(bulle) {
+    return visiteursActuels.some(function (visiteur) { return Math.hypot(visiteur.x - bulle.x, visiteur.y - bulle.y) < 14; });
+  }
+
+  function ecrire(debutEclats, debutCorps) {
+    liste.forEach(function (bulle, i) {
+      bulle.age += 1;
+      if (bulle.age >= bulle.duree || (bulle.age > 20 && estTouchee(bulle))) {
+        ecrirePoint(debutEclats + i, [bulle.x, bulle.y], bulle.taille * 1.3, [0, 0], [0.9, 0.9, 0.9]);
+        naitre(bulle);
+      } else {
+        effacerPoint(debutEclats + i);
+      }
+      ecrirePoint(debutCorps + i, [bulle.x, bulle.y], bulle.taille, [bulle.age / bulle.duree, 0], [1, 1, 1]);
+    });
+  }
+
+  return { NOMBRE: NOMBRE, reinitialiser: reinitialiser, ecrire: ecrire };
+}());
+
+/* ---------- Ce que les visiteurs font à chaque élément ---------- */
+
+function ecrireRonds(debut) {
+  for (let n = 0; n < 3; n += 1) {
+    const visiteur = visiteursActuels[n];
+    if (!visiteur) {
+      effacerPoint(debut + n);
+      continue;
+    }
+    const allure = Math.min(Math.hypot(visiteur.vx, visiteur.vy), 3);
+    const pas = Math.pow(Math.max(0, Math.sin(temps * 0.2 + n * 2)), 6);
+    ecrirePoint(debut + n, [visiteur.x, visiteur.y], 30, [0, 0], [-allure * (0.02 + 0.3 * pas), 0, 0]);
+  }
+}
+
+function ecrireGoutte(rang) {
+  if (temps % 70 === 0) {
+    ecrirePoint(rang, [Math.random() * LARGEUR_SOL, Math.random() * HAUTEUR_SOL], 18, [0, 0], [-0.35, 0, 0]);
+  } else {
+    effacerPoint(rang);
+  }
+}
+
+function ecrireRochers(debut, flux) {
+  for (let n = 0; n < 3; n += 1) {
+    const visiteur = visiteursActuels[n];
+    if (!visiteur) {
+      effacerPoint(debut + n);
+      continue;
+    }
+    const allure = Math.min(Math.hypot(visiteur.vx, visiteur.vy), 3);
+    const ecume = 0.009 + allure * 0.02;
+    ecrirePoint(debut + n, [visiteur.x, visiteur.y], 56, [visiteur.vx * 1.6 - flux * 0.11, -visiteur.vy * 1.6], [ecume, ecume, ecume]);
+  }
+}
+
+/* ---------- Les éléments ---------- */
+
+const BLANC = [[1, 1, 1]];
+const COURANT_RIVIERE = 1.3;
+
+function dessinerSousLEau(prog, debut, nombre) {
+  dessinerPoints(prog, sous, { choix: 1, echelle: 0.5, debut: debut, nombre: nombre, opaque: true });
+}
+
+function dessinerHabitants(prog, debut, nombre, opaque) {
+  dessinerPoints(prog, scene, { choix: 1, echelle: 1.0, debut: debut, nombre: nombre, opaque: opaque });
+}
+
+function animerMagma() {
+  const debutBulles = 6 + bulles.NOMBRE;
+  const debutRoches = debutBulles + bulles.NOMBRE;
+  ecrireVisiteurs(0, { taille: 58, poussee: 1.6, dose: 0.075, couleurs: BLANC });
+  ecrireCourants(3, 3, { taille: 110, poussee: 0.09, couleur: [0.012, 0.012, 0.012] });
+  bulles.ecrire(6, debutBulles);
+  roches.ecrire(debutRoches);
+  envoyerPoints();
+  eau.pousser(debutBulles);
+  eau.avancer({ tourbillon: 0.3, tenueVitesse: 0.985, tenueEncre: 0.984 });
+  plancton.avancer({ declin: 0.95, seuil: 0.3 });
+  eau.rendre({ mode: 1, gain: 1.0, fond: [0.012, 0.003, 0.0] });
+  plancton.dessiner({ base: 0.0, gain: 0.5, froid: [1.0, 0.3, 0.05], chaud: [1.0, 0.7, 0.2] });
+  dessinerHabitants(progBulle, debutBulles, bulles.NOMBRE, false);
+  dessinerHabitants(progRoche, debutRoches, roches.NOMBRE, true);
+  finir(0.85);
+}
+
+function animerLac() {
+  const debutCarpes = carpes.NOMBRE + 4;
+  const debutFeuilles = debutCarpes + carpes.NOMBRE;
+  const debutOmbres = debutFeuilles + nenuphars.NOMBRE;
+  carpes.avancer();
+  ecrireRonds(0);
+  carpes.ecrireRemous(3);
+  ecrireGoutte(carpes.NOMBRE + 3);
+  carpes.ecrireCorps(debutCarpes);
+  nenuphars.ecrire(debutFeuilles);
+  nenuphars.ecrireOmbres(debutOmbres);
+  envoyerPoints();
+  ondes.pousser(debutCarpes);
+  ondes.avancer();
+  vider(sous, [0, 0, 0, 0]);
+  dessinerSousLEau(progOmbre, debutOmbres, nenuphars.NOMBRE);
+  dessinerSousLEau(progCarpe, debutCarpes, carpes.NOMBRE);
+  ondes.rendre();
+  dessinerHabitants(progNenuphar, debutFeuilles, nenuphars.NOMBRE, true);
+  finir(0.45);
+}
+
+function animerRiviere() {
+  const courant = [COURANT_RIVIERE, 0];
+  truites.avancer();
+  ecrireRochers(0, COURANT_RIVIERE);
+  truites.ecrireCorps(3);
+  feuilles.ecrire(3 + truites.NOMBRE);
+  envoyerPoints();
+  eau.pousser(3);
+  eau.avancer({ tourbillon: 0.35, tenueVitesse: 0.97, tenueEncre: 0.978, derive: courant });
+  plancton.avancer({ declin: 0.93, seuil: 0.5, derive: courant });
+  vider(sous, [0, 0, 0, 0]);
+  dessinerSousLEau(progPoisson, 3, truites.NOMBRE);
+  eau.rendre({ mode: 8, gain: 1.0, fond: [0, 0, 0] });
+  plancton.dessiner({ base: 0.022, gain: 0.09, froid: [0.4, 0.75, 1.0], chaud: [0.9, 1.0, 1.0] });
+  dessinerHabitants(progFeuille, 3 + truites.NOMBRE, feuilles.NOMBRE, true);
+  finir(0.5);
+}
+
+function animerOcean() {
+  const debutCorps = 6 + bancOcean.NOMBRE;
+  bancOcean.avancer();
+  ecrireVisiteurs(0, { taille: 60, poussee: 2.6, dose: 0.02, couleurs: [[0.05, 0.3, 1.0]] });
+  ecrireCourants(3, 3, { taille: 110, poussee: 0.05, couleur: [0, 0, 0] });
+  bancOcean.ecrireSillages(6, { taille: 10, poussee: 0.1, encre: [0.0, 0.002, 0.006] });
+  bancOcean.ecrireCorps(debutCorps);
+  envoyerPoints();
+  eau.pousser(debutCorps);
+  eau.avancer({ tourbillon: 0.55, tenueVitesse: 0.992, tenueEncre: 0.975 });
+  plancton.avancer({ declin: 0.982, seuil: 0.35 });
+  eau.rendre({ mode: 0, gain: 1.0, fond: [0.0, 0.004, 0.014] });
+  plancton.dessiner({ base: 0.014, gain: 0.42, froid: [0.1, 0.35, 1.0], chaud: [0.2, 0.85, 1.0] });
+  dessinerHabitants(progPoisson, debutCorps, bancOcean.NOMBRE, false);
+  finir(0.8);
+}
+
+function animerGlace() {
+  ombresGlace.avancer();
+  ecrireVisiteurs(0, { taille: 60, poussee: 0.25, dose: 0.07, couleurs: BLANC });
+  ombresGlace.ecrireCorps(3);
+  envoyerPoints();
+  eau.pousser(3);
+  eau.avancer({ tourbillon: 0.0, tenueVitesse: 0.9, tenueEncre: 0.997 });
+  plancton.avancer({ declin: 0.965, seuil: 0.3 });
+  eau.rendre({ mode: 6, gain: 1.0, fond: [0.0, 0.004, 0.012] });
+  dessinerHabitants(progPoisson, 3, ombresGlace.NOMBRE, false);
+  plancton.dessiner({ base: 0.035, gain: 0.1, froid: [0.6, 0.8, 1.0], chaud: [0.9, 1.0, 1.0] });
+  finir(1.0);
+}
+
+const ELEMENTS = [
+  { cle: "magma", nom: "Magma", animer: animerMagma,
+    description: "Le feu. Chaque pas fait remonter la lave, qui coule puis refroidit. Des bulles gonflent à la surface et éclatent en gerbe de chaleur : on peut les crever en marchant dessus. Des plaques de roche noire dérivent et s'écartent devant les pieds.",
+    technique: "Effet propre : la chaleur. Habitants : 9 bulles de lave et 8 radeaux de basalte." },
+  { cle: "lac", nom: "Lac", animer: animerLac,
+    description: "L'eau calme, en plein jour. Le ciel se reflète à la surface et se brouille à chaque rond. Les carpes nagent sous l'eau : on les voit se déformer quand une onde passe. Les carpes filent quand on marche et reviennent autour de celui qui s'arrête. Les nénuphars s'écartent devant les pieds.",
+    technique: "Effet propre : les ronds dans l'eau. Habitants : 24 carpes et 16 nénuphars." },
+  { cle: "riviere", nom: "Rivière", animer: animerRiviere,
+    description: "L'eau vive. Le courant traverse le sol sur un lit de galets vus à travers l'eau, avec les reflets du ciel par-dessus. Chaque visiteur est un rocher que l'eau contourne. Des truites tiennent leur place face au courant et filent quand on approche. Des feuilles d'automne descendent la rivière et contournent les gens.",
+    technique: "Effet propre : le courant. Habitants : 9 truites et 14 feuilles mortes." },
+  { cle: "ocean", nom: "Océan", animer: animerOcean,
+    description: "La mer, la nuit. Le plancton ne s'allume que là où l'eau bouge. Un banc de petits poissons traverse le noir et trace des fils de lumière derrière lui. Il éclate quand on fonce dessus et revient tourner autour de celui qui ne bouge plus.",
+    technique: "Effet propre : la lumière naît du mouvement. Habitants : un banc de 70 poissons." },
+  { cle: "glace", nom: "Glace", animer: animerGlace,
+    description: "Le froid. La glace se fissure sous chaque pas et une lumière bleue monte par les fentes. Sous la glace, de grandes ombres nagent lentement. Elles viennent sous les pieds des visiteurs et les suivent.",
+    technique: "Effet propre : la fracture. Habitants : 9 grands poissons sous la glace, curieux plutôt que craintifs." },
+];
+
+const HABITANTS = [carpes, nenuphars, bancOcean, ombresGlace, truites, feuilles, roches, bulles];
+const DUREE_ELEMENT = 1500;
+let elementActif = ELEMENTS[0];
+let debutElement = 0;
+
+function choisirElement(element) {
+  elementActif = element;
+  debutElement = temps;
+  eau.reinitialiser();
+  plancton.reinitialiser();
+  ondes.reinitialiser();
+  HABITANTS.forEach(function (groupe) { groupe.reinitialiser(); });
+  points.fill(0);
+  document.getElementById("titre").textContent = element.nom;
+  document.getElementById("description").textContent = element.description;
+  document.getElementById("technique").textContent = element.technique;
+  document.querySelectorAll("#onglets button").forEach(function (bouton) {
+    bouton.setAttribute("aria-pressed", String(bouton.dataset.cle === element.cle));
+  });
+}
+
+function creerOnglets() {
+  const zone = document.getElementById("onglets");
+  ELEMENTS.forEach(function (element) {
+    const bouton = document.createElement("button");
+    bouton.type = "button";
+    bouton.textContent = element.nom;
+    bouton.dataset.cle = element.cle;
+    bouton.addEventListener("click", function () { choisirElement(element); });
+    zone.appendChild(bouton);
+  });
+}
+
+function passerAuSuivant() {
+  const rang = ELEMENTS.indexOf(elementActif);
+  choisirElement(ELEMENTS[(rang + 1) % ELEMENTS.length]);
+}
+
+function animer() {
+  temps += 1;
+  if (document.getElementById("enchainer").checked && temps - debutElement >= DUREE_ELEMENT) { passerAuSuivant(); }
+  mettreAJourVisiteurs();
+  elementActif.animer();
+  requestAnimationFrame(animer);
+}
+
+function demarrer() {
+  preparerFinition();
+  preparerPoints();
+  preparerDecor();
+  eau.preparer();
+  plancton.preparer();
+  ondes.preparer();
+  creerOnglets();
+  choisirElement(ELEMENTS[0]);
+  document.getElementById("effacer").addEventListener("click", function () { choisirElement(elementActif); });
+  document.getElementById("pleinEcran").addEventListener("click", function () { toile.requestFullscreen(); });
+  requestAnimationFrame(animer);
+}
+
+if (pret) { demarrer(); }
+</script>
+</body>
+</html>

@@ -7,3 +7,7 @@ Thumbs.db
 .seance_debut
 03_Developpement/touchdesigner/Backup/
 03_Developpement/touchdesigner/reflet.*.toe
+
+# Suivi des heures : personnel, reste seulement sur la machine (comme EFC Projet 4)
+.claude/heures.local.csv
+04_Documentation/suivi-heures.csv

@@ -12,6 +12,8 @@ Après avoir essayé une trentaine de maquettes (dossier `simulations/`), deux �
 
 Les maquettes de référence sont dans `simulations/elements.html`, onglets Magma et Océan. Il faut ouvrir le fichier dans Chrome.
 
+La maquette de l'histoire complète est `simulations/rencontre.html` : l'océan, la lave sous les pas, et la roche qui reste. La case « Montrer la zone donnée à l'IA » affiche le masque qui serait envoyé à StreamDiffusionTD.
+
 ## L'histoire
 
 La lave et la mer se rencontrent sous les pas des visiteurs. De leur rencontre naît une terre que personne n'a dessinée d'avance.
@@ -40,14 +42,13 @@ Si l'IA plante, il reste la roche de la simulation. L'installation continue de f
 
 ## À tester au prochain cours de spécialisation
 
-1. Ouvrir `simulations/elements.html` sur le PC de l'école et le montrer au professeur (Magma et Océan).
+1. Ouvrir `simulations/rencontre.html` sur le PC de l'école et le montrer au professeur.
 2. Noter la version de TouchDesigner et celle de StreamDiffusionTD installées.
 3. Test d'une demi-heure : donner à StreamDiffusionTD une forme de roche fixe (un masque blanc sur noir), générer une image avec un prompt de basalte, la figer avec le mécanisme de `gel_setup.py`. Vérifier que l'image reste stable et que le reste du sol n'est pas touché.
 4. Sauvegarder le vrai projet de l'école (`reflet.45.toe`) quelque part : il n'est toujours pas sur GitHub, car les fichiers numérotés sont ignorés par git.
 
 ## Ce qui reste à faire ensuite
 
-- Maquette de la rencontre lave et mer sur le même sol, avec la roche qui reste.
 - Portage dans TouchDesigner : le fluide, le plancton, puis les habitants.
 - Vérifier la boucle caméra et projection avec ces images sombres, qui devraient moins la provoquer que les fonds clairs.
 

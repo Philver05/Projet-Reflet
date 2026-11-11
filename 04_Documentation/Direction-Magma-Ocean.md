@@ -2,6 +2,8 @@
 
 Note du 10 novembre 2026. Remise du projet le 28 novembre.
 
+> **Mise à jour du 10 novembre au soir.** L'histoire de l'île (la roche née de la rencontre entre la lave et la mer) a été testée en maquette et écartée : Philippe n'aime pas le rendu. Le Magma et l'Océan restent les deux univers préférés, mais séparés (`simulations/deux-mondes.html`). Le concept d'interaction et le rôle de l'IA sont à choisir à partir de `Recherche-experience-public.md`. Les sections « L'histoire » et « Le partage du travail » ci-dessous ne sont donc plus à jour.
+
 ## Pourquoi on change
 
 La pousse de fleurs générée par l'IA n'est pas cohérente. Le modèle redessine tout à chaque image, à 5 ou 6 images par seconde. Il ne peut donc pas produire un mouvement fluide ni se souvenir de l'image précédente. On lui demandait la seule chose qu'il fait mal.

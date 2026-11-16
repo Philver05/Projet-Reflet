@@ -9,7 +9,7 @@ COURANT = globals().get('COURANT', 1.3)
 POUSSEE = globals().get('POUSSEE', 4.0)
 GAIN_MASQUE = globals().get('GAIN_MASQUE', 3.0)
 TENUE = globals().get('TENUE', 0.95)
-ECLAT_DE_BASE = globals().get('ECLAT_DE_BASE', 0.12)
+ECLAT_DE_BASE = globals().get('ECLAT_DE_BASE', 0.03)
 TAILLE_GRAIN = globals().get('TAILLE_GRAIN', 0.0024)
 
 LARGEUR, HAUTEUR = 1280, 720

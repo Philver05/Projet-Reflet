@@ -1,17 +1,20 @@
 # Portage de 04_Documentation/simulations/lignes.html, première version : les lignes de lumière.
-# 70 400 grains sont portés par de grands remous sans direction d'ensemble, qui contournent les personnes.
+# 70 400 grains sont portés par une dérive calme dont le sens tourne lentement, et qui contourne les personnes.
 # Chaque grain est dessiné comme un petit carré dans une image qui s'efface lentement : sa trajectoire devient une ligne.
 # Les personnes viennent du masque porté par null1 (la Kinect sur le Mac). SIMULATION = True ajoute deux marcheurs fictifs.
 #
 # exec(open(project.folder + '/lignes_setup.py', encoding='utf-8').read())
 SIMULATION = globals().get('SIMULATION', False)
-COURANT = globals().get('COURANT', 1.3)
+# Vitesse du courant, en pixels de lg_courant par image. Plus vite, chaque grain saute plusieurs pixels et les lignes
+# deviennent des pointillés
+COURANT = globals().get('COURANT', 0.7)
 GAIN_MASQUE = globals().get('GAIN_MASQUE', 2.0)
 FLOU_MASQUE = globals().get('FLOU_MASQUE', 3)
-REMOUS = globals().get('REMOUS', 0.11)
-TENUE = globals().get('TENUE', 0.95)
-ECLAT_DE_BASE = globals().get('ECLAT_DE_BASE', 0.07)
-TAILLE_GRAIN = globals().get('TAILLE_GRAIN', 0.0013)
+MEANDRE = globals().get('MEANDRE', 0.02)
+TOUR_DU_COURANT = globals().get('TOUR_DU_COURANT', 180.0)
+TENUE = globals().get('TENUE', 0.965)
+ECLAT_DE_BASE = globals().get('ECLAT_DE_BASE', 0.05)
+TAILLE_GRAIN = globals().get('TAILLE_GRAIN', 0.0015)
 
 LARGEUR, HAUTEUR = 1280, 720
 GRAINS_L, GRAINS_H = 320, 220
@@ -105,15 +108,18 @@ def retour_de(nom, depart, format_pixels):
 if mouvement is None or fenetre is None:
     raise RuntimeError('null1 ou window1 introuvable dans /project1')
 
-# Le fond du courant : de grands remous lents qui tournent dans les deux sens, sans direction d'ensemble.
-# La projection couvre tout le sol : un courant qui traverse de gauche à droite donnait un sens à l'installation
+# Le fond du courant : une dérive calme, en lignes presque parallèles qui serpentent un peu, dont le sens fait un tour
+# complet en TOUR_DU_COURANT secondes. La projection couvre tout le sol : aucun côté n'est privilégié dans la durée.
+# (Des remous fermés avaient été essayés : ils donnaient des tourbillons « à la Van Gogh », refusés par Philippe.)
 FOND_DU_COURANT = f'''
 float fond_du_courant(vec2 uv, float temps)
 {{
-    float remous = sin(uv.x * 6.3 + temps * 0.05) * sin(uv.y * 5.0 - temps * 0.04)
-                 + 0.6 * sin(uv.x * 3.1 - uv.y * 4.2 + temps * 0.03)
-                 + 0.35 * sin(uv.x * 11.0 + uv.y * 9.0 - temps * 0.06);
-    return {float(REMOUS)} * remous;
+    float angle = temps * {6.2832 / TOUR_DU_COURANT};
+    vec2 sol = vec2(uv.x / {PROPORTION}, uv.y);
+    // La pente de cette fonction, tournée d'un quart de tour, donne la vitesse : ici une dérive dans le sens `angle`
+    float derive = dot(sol, vec2(-sin(angle), cos(angle)));
+    float meandre = sin(sol.x * 5.0 + temps * 0.05) * cos(sol.y * 4.0 - temps * 0.04) + 0.6 * sin(sol.x * 11.0 - sol.y * 7.0 + temps * 0.07);
+    return derive + {float(MEANDRE)} * meandre;
 }}
 '''
 
@@ -143,7 +149,7 @@ masque = obtenir('lg_masque', blurTOP)
 masque.inputConnectors[0].connect(pese)
 regler(masque, 'size', FLOU_MASQUE)
 
-# 2. Courant : de grands remous qui contournent les personnes sans se vider derrière elles.
+# 2. Courant : une dérive calme qui contourne les personnes sans se vider derrière elles.
 # La vitesse est tirée d'une fonction de courant (elle en est la pente, tournée d'un quart de tour) : rien ne s'y crée
 # ni ne s'y perd, donc les grains qui s'écartent devant une personne se rejoignent derrière elle, sans sillage vide.
 # Rouge et vert = vitesse, bleu = présence
@@ -205,14 +211,16 @@ void main()
     vec4 etat = texelFetch(sTD2DInputs[0], ivec2(gl_FragCoord.xy), 0);
     float tirage = hasard(vec3(gl_FragCoord.xy, uTemps.x));
     bool dehors = etat.x < 0.0 || etat.x > 1.0 || etat.y < 0.0 || etat.y > 1.0;
-    if (etat.a < 0.5 || dehors || tirage < 0.002)
+    if (etat.a < 0.5 || tirage < 0.0012)
     {
         fragColor = TDOutputSwizzle(vec4(hasard(vec3(gl_FragCoord.xy, uTemps.x + 1.0)), hasard(vec3(gl_FragCoord.yx, uTemps.x + 5.0)), 0.0, 1.0));
         return;
     }
+    // Un grain qui sort par un bord rentre par le bord opposé : aucun bord ne se vide, quel que soit le sens du courant
+    if (dehors) etat.xy = fract(etat.xy);
     vec3 champ = texture(sTD2DInputs[1], etat.xy).xyz;
     vec2 position = etat.xy + champ.xy * vec2(1.0 / 512.0, 1.0 / 288.0);
-    float eveil = max(etat.z * 0.9, smoothstep(0.1, 0.6, champ.z));
+    float eveil = max(etat.z * 0.8, smoothstep(0.1, 0.6, champ.z));
     fragColor = TDOutputSwizzle(vec4(position, eveil, 1.0));
 }
 ''', (grains_retour, courant), (GRAINS_L, GRAINS_H, 'rgba32float'))
@@ -232,7 +240,7 @@ void main()
     float tirage = hasard(vec3(gl_FragCoord.xy, 3.0));
     float eclat = pow(tirage, 5.0);
     vec3 couleur = mix(calme, vif, eveil);
-    fragColor = TDOutputSwizzle(vec4(couleur * (ECLAT_DE_BASE * (0.3 + eclat * 2.0) + eveil * 0.022 * (0.4 + tirage)), 1.0));
+    fragColor = TDOutputSwizzle(vec4(couleur * (ECLAT_DE_BASE * (0.3 + eclat * 2.0) + eveil * 0.01 * (0.4 + tirage)), 1.0));
 }}
 ''', (grains,), (GRAINS_L, GRAINS_H, 'rgba16float'))
 

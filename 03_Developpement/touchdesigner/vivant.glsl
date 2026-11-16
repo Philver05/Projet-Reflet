@@ -16,6 +16,8 @@ float nage;
 float eclat;
 float pliAvant;
 float pliArriere;
+// De 0 (l'animal glisse, presque immobile) à 1 (il nage de toutes ses forces)
+float effort;
 
 float hasard(vec3 p)
 {
@@ -74,8 +76,8 @@ vec3 habiller(vec2 q, float forme)
 vec3 baleine(vec2 q)
 {
     q = assouplir(q);
-    // Tout l'arrière du corps ondule, de plus en plus vers la queue
-    q.y -= sin(nage - q.x * 3.0) * 0.16 * pow(smoothstep(0.45, -1.0, q.x), 1.5);
+    // Vue du dessus, une baleine ne se tortille pas : sa queue bat de haut en bas. Seul l'arrière serpente un peu
+    q.y -= sin(nage - q.x * 2.0) * (0.02 + 0.05 * effort) * pow(smoothstep(0.2, -1.0, q.x), 2.0);
     float ax = q.x, ay = abs(q.y);
     float large = 0.25 * sqrt(clamp((0.94 - ax) / 0.5, 0.0, 1.0)) * (0.13 + 0.87 * pow(smoothstep(-0.7, 0.35, ax), 1.4));
     float tronc = smoothstep(large, large - 0.03, ay) * step(-0.72, ax);
@@ -83,7 +85,8 @@ vec3 baleine(vec2 q)
     float encoche = 0.12 * smoothstep(-0.84, -0.98, ax);
     float palmes = smoothstep(envergure, envergure - 0.03, ay) * smoothstep(encoche - 0.02, encoche + 0.02, ay) * step(ax, -0.64);
     float pedoncule = smoothstep(0.05, 0.02, ay) * step(ax, -0.62) * step(-0.86, ax);
-    float battement = 0.09 * sin(nage);
+    // Les nageoires rament lentement, même quand la baleine glisse
+    float battement = (0.04 + 0.05 * effort) * sin(nage * 0.5);
     float nageoire = membre(vec2(ax, ay), vec2(0.3, 0.16), vec2(0.12, 0.3 + battement), vec2(0.075, 0.06));
     nageoire = max(nageoire, membre(vec2(ax, ay), vec2(0.12, 0.3 + battement), vec2(-0.12, 0.4 + battement), vec2(0.06, 0.02)));
     return habiller(q, max(max(tronc, nageoire), max(palmes, pedoncule)));
@@ -94,7 +97,7 @@ vec3 raie(vec2 q)
     q = assouplir(q);
     float ax = q.x;
     // Les ailes battent : elles se replient et se déploient en une vague qui part de la tête
-    float ay = abs(q.y) * (1.0 + 0.5 * sin(nage - ax * 2.2));
+    float ay = abs(q.y) * (1.0 + (0.1 + 0.3 * effort) * sin(nage - ax * 2.2));
     float pointe = ax + 0.3 * ay;
     float envergure = 0.9 * pow(clamp(1.0 - abs(pointe - 0.12) / 0.4, 0.0, 1.0), 1.5);
     float ailes = smoothstep(envergure, envergure - 0.04, ay);
@@ -106,7 +109,7 @@ vec3 raie(vec2 q)
 
 vec3 poisson(vec2 q)
 {
-    q.y -= sin(nage - q.x * 3.5) * 0.11 * smoothstep(0.35, -0.9, q.x);
+    q.y -= sin(nage - q.x * 3.5) * (0.04 + 0.1 * effort) * smoothstep(0.35, -0.9, q.x);
     float profil = 0.2 * smoothstep(-0.7, -0.05, q.x) * smoothstep(0.92, 0.5, q.x) + 0.035 * step(-0.72, q.x) * step(q.x, 0.0);
     float queue = 0.2 * smoothstep(-0.6, -0.95, q.x) * step(-0.97, q.x);
     float nageoires = 0.085 * exp(-pow((q.x - 0.25) / 0.09, 2.0));
@@ -117,7 +120,7 @@ vec3 poisson(vec2 q)
 vec3 salamandre(vec2 q)
 {
     q = assouplir(q);
-    q.y -= sin(nage - q.x * 4.5) * 0.2 * smoothstep(0.6, -1.0, q.x);
+    q.y -= sin(nage - q.x * 4.5) * (0.06 + 0.14 * effort) * smoothstep(0.6, -1.0, q.x);
     float ax = q.x, ay = abs(q.y);
     float large = 0.135 * pow(smoothstep(-1.0, -0.1, ax), 0.8) * (1.0 - 0.25 * smoothstep(0.3, 0.55, ax)) + 0.012;
     float tronc = smoothstep(large, large - 0.03, ay) * step(ax, 0.6) * step(-0.98, ax);
@@ -141,7 +144,8 @@ vec3 phenix(vec2 q)
 {
     q = assouplir(q);
     float ax = q.x, ay = abs(q.y);
-    float battement = 0.55 + 0.45 * sin(nage);
+    // Le phénix plane ailes ouvertes, et ne les replie que lorsqu'il force
+    float battement = 1.0 - (0.08 + 0.4 * effort) * (0.5 + 0.5 * sin(nage));
     float pointe = ax + 0.45 * ay;
     float envergure = 0.95 * battement * pow(clamp(1.0 - abs(pointe - 0.3) / 0.34, 0.0, 1.0), 1.2);
     float plumes = 0.93 + 0.07 * cos(ay * 30.0);
@@ -161,7 +165,7 @@ vec3 phenix(vec2 q)
 vec3 serpent(vec2 q)
 {
     q = assouplir(q);
-    q.y -= sin(nage - q.x * 7.0) * 0.22 * smoothstep(0.85, 0.1, q.x);
+    q.y -= sin(nage - q.x * 7.0) * (0.1 + 0.12 * effort) * smoothstep(0.85, 0.1, q.x);
     float ax = q.x, ay = abs(q.y);
     float large = 0.075 * pow(smoothstep(-0.98, -0.3, ax), 0.7) + 0.008;
     float tronc = smoothstep(large, large - 0.03, ay) * step(ax, 0.72) * step(-0.98, ax);
@@ -245,7 +249,9 @@ void main()
         eclat = posture.y;
         pliAvant = posture.z;
         pliArriere = posture.w;
-        lumiere += dessiner_l_animal(int(couleur.a + 0.5), placer(ecart, place.w, place.z));
+        effort = texelFetch(sTD2DInputs[0], ivec2(i, 5), 0).x;
+        // Le dessin occupe 85 % du cadre : la queue garde de la place pour se courber sans être coupée
+        lumiere += dessiner_l_animal(int(couleur.a + 0.5), placer(ecart, place.w, place.z * 0.85));
     }
 
     for (int i = 0; i < PLACES_FLEURS; i++)

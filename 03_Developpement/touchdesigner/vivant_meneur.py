@@ -42,19 +42,19 @@ PLACE_GARDEE = 0.8
 ESPECES = ('baleine', 'raie', 'poisson', 'salamandre', 'phenix', 'serpent', 'papillon')
 MONDES = (
     {'vivant': (0.5, 1.1, 1.6), 'faune': (
-        {'espece': 'baleine', 'nombre': 1, 'taille': 470, 'allure': 0.42, 'battement': 0.045},
-        {'espece': 'raie', 'nombre': 2, 'taille': 230, 'allure': 0.5, 'battement': 0.06},
+        {'espece': 'baleine', 'nombre': 1, 'taille': 470, 'allure': 0.42, 'battement': 0.022},
+        {'espece': 'raie', 'nombre': 2, 'taille': 230, 'allure': 0.5, 'battement': 0.035},
         {'espece': 'poisson', 'nombre': 9, 'taille': 56, 'allure': 0.85, 'battement': 0.22, 'gregaire': True})},
     {'vivant': (1.3, 0.55, 0.1), 'faune': (
-        {'espece': 'phenix', 'nombre': 1, 'taille': 460, 'allure': 0.6, 'battement': 0.07},
-        {'espece': 'salamandre', 'nombre': 2, 'taille': 320, 'allure': 0.5, 'battement': 0.09},
-        {'espece': 'serpent', 'nombre': 1, 'taille': 400, 'allure': 0.55, 'battement': 0.11},
+        {'espece': 'phenix', 'nombre': 1, 'taille': 460, 'allure': 0.6, 'battement': 0.04},
+        {'espece': 'salamandre', 'nombre': 2, 'taille': 320, 'allure': 0.5, 'battement': 0.06},
+        {'espece': 'serpent', 'nombre': 1, 'taille': 400, 'allure': 0.55, 'battement': 0.06},
         {'espece': 'papillon', 'nombre': 8, 'taille': 74, 'allure': 0.75, 'battement': 0.3, 'gregaire': True})},
 )
 
 # Une ligne par sorte de donnée, une colonne par animal ou par fleur
-LIGNE_PLACE, LIGNE_POSTURE, LIGNE_TEINTE, LIGNE_FLEUR, LIGNE_PETALES = 0, 1, 2, 3, 4
-DONNEES = np.zeros((5, 64, 4), dtype=np.float32)
+LIGNE_PLACE, LIGNE_POSTURE, LIGNE_TEINTE, LIGNE_FLEUR, LIGNE_PETALES, LIGNE_EFFORT = 0, 1, 2, 3, 4, 5
+DONNEES = np.zeros((6, 64, 4), dtype=np.float32)
 
 visiteurs = []
 fleurs = []
@@ -177,7 +177,8 @@ def peupler():
                 habitant = {
                     'espece': ESPECES.index(modele['espece']), 'monde': monde, 'teinte': description['vivant'], 'meneur': meneur,
                     'x': 40 + random.random() * (LARGEUR_SOL - 80), 'y': 30 + random.random() * (HAUTEUR_SOL - 60),
-                    'cap': cap, 'virage': 0.0, 'nage': random.random() * 6.28, 'eclat': 0.0, 'elan': 0.0,
+                    'cap': cap, 'virage': 0.0, 'nage': random.random() * 6.28, 'eclat': 0.0, 'elan': 0.0, 'effort': 0.5, 'vitesse': 0.0,
+                    'humeur': [random.random() * 6.28 for _ in range(4)],
                     'caps': [cap] * MEMOIRE, 'instant': 0,
                     'taille': modele['taille'] * (0.8 + random.random() * 0.4),
                     'allure': modele['allure'] * (0.85 + random.random() * 0.3), 'battement': modele['battement']}
@@ -241,10 +242,17 @@ def suivre_le_groupe(habitant):
     return rappel + ecart_vers(habitant, meneur['cap']) * 0.008
 
 
-def flaner(habitant, rang):
-    """Une errance à deux rythmes : de larges courbes, et de temps en temps un crochet."""
-    temps = etat['temps']
-    return math.sin(temps * 0.011 + rang * 1.7) * 0.006 + math.sin(temps * 0.037 + rang * 4.1) ** 5 * 0.012
+def flaner(habitant):
+    """Une errance propre à chaque animal : trois ondes lentes qui ne retombent jamais ensemble, donc jamais le même trajet."""
+    temps, humeur = etat['temps'], habitant['humeur']
+    return (math.sin(temps * 0.0041 + humeur[0]) + 0.7 * math.sin(temps * 0.0093 + humeur[1])
+            + 0.4 * math.sin(temps * 0.0217 + humeur[2])) * 0.004
+
+
+def choisir_l_effort(habitant):
+    """Un animal ne nage pas en continu : il donne quelques coups de queue puis se laisse glisser. En fuite, il force."""
+    envie = 0.5 + 0.5 * math.sin(etat['temps'] * 0.013 + habitant['humeur'][3])
+    return borner(0.15 + 0.6 * envie ** 3 + habitant['elan'] + 0.5 * habitant['eclat'])
 
 
 def rentrer_par_l_autre_bord(habitant):
@@ -262,7 +270,7 @@ def rentrer_par_l_autre_bord(habitant):
 
 def vivre(habitant, rang):
     marge = min(45.0, 12 + habitant['taille'] * 0.07)
-    consigne = flaner(habitant, rang) + reagir_aux_visiteurs(habitant) + suivre_le_groupe(habitant) + eviter_les_autres(habitant)
+    consigne = flaner(habitant) + reagir_aux_visiteurs(habitant) + suivre_le_groupe(habitant) + eviter_les_autres(habitant)
     dehors = (habitant['x'] < marge or habitant['x'] > LARGEUR_SOL - marge
               or habitant['y'] < marge or habitant['y'] > HAUTEUR_SOL - marge)
     en_fuite = habitant['elan'] > 0.15
@@ -275,15 +283,19 @@ def vivre(habitant, rang):
     habitant['cap'] += habitant['virage']
     habitant['instant'] = (habitant['instant'] + 1) % MEMOIRE
     habitant['caps'][habitant['instant']] = habitant['cap']
-    # La nage avance par poussées : forte quand la queue bat, presque nulle entre deux battements
-    poussee = 0.55 + 0.45 * math.sin(habitant['nage'])
-    allure = habitant['allure'] * poussee * (1.3 + 2.6 * habitant['elan'] + 0.6 * habitant['eclat'])
-    habitant['x'] += math.cos(habitant['cap']) * allure
-    habitant['y'] += math.sin(habitant['cap']) * allure
+    # L'effort monte vite et retombe lentement. La vitesse le suit avec l'inertie d'un corps dans l'eau :
+    # l'animal accélère en battant, puis glisse sur son erre
+    voulu = choisir_l_effort(habitant)
+    habitant['effort'] += (voulu - habitant['effort']) * (0.12 if voulu > habitant['effort'] else 0.02)
+    visee = habitant['allure'] * (0.55 + 1.1 * habitant['effort'] + 3.4 * habitant['elan'])
+    habitant['vitesse'] += (visee - habitant['vitesse']) * (0.08 if visee > habitant['vitesse'] else 0.015)
+    habitant['x'] += math.cos(habitant['cap']) * habitant['vitesse']
+    habitant['y'] += math.sin(habitant['cap']) * habitant['vitesse']
     rentrer_par_l_autre_bord(habitant)
-    habitant['nage'] += habitant['battement'] * (1.5 + 2.0 * habitant['elan'] + habitant['eclat'])
+    # La queue bat d'autant plus vite que l'animal force
+    habitant['nage'] += habitant['battement'] * (0.5 + 2.2 * habitant['effort'])
     habitant['eclat'] *= 0.94
-    habitant['elan'] *= 0.975
+    habitant['elan'] *= 0.98
 
 
 def cap_il_y_a(habitant, images):
@@ -294,7 +306,7 @@ def cap_il_y_a(habitant, images):
 def mesurer_la_posture(habitant):
     """Le corps suit le chemin de la tête : chaque partie garde le cap que la tête avait en y passant."""
     longueur = habitant['taille'] / 4 * 0.9
-    traversee = longueur / (habitant['allure'] * (1.3 + 2.6 * habitant['elan']))
+    traversee = longueur / max(habitant['vitesse'], 0.05)
     tour_milieu = habitant['cap'] - cap_il_y_a(habitant, traversee / 2)
     tour_queue = habitant['cap'] - cap_il_y_a(habitant, traversee)
     return borner(tour_milieu * 2, -1, 1), borner((tour_queue - tour_milieu) * 2, -1, 1)
@@ -311,6 +323,7 @@ def ranger_les_donnees(presences):
         DONNEES[LIGNE_PLACE, rang] = (habitant['x'], habitant['y'], habitant['taille'] / 8, habitant['cap'])
         DONNEES[LIGNE_POSTURE, rang] = (habitant['nage'], min(habitant['eclat'], 1.0), avant, arriere)
         DONNEES[LIGNE_TEINTE, rang] = (*[valeur * presence for valeur in habitant['teinte']], habitant['espece'])
+        DONNEES[LIGNE_EFFORT, rang] = (habitant['effort'], 0, 0, 0)
     for rang, fleur in enumerate(fleurs[:PLACES_FLEURS]):
         DONNEES[LIGNE_FLEUR, rang] = (fleur['x'], fleur['y'], fleur['rayon'], fleur['angle'])
         DONNEES[LIGNE_PETALES, rang] = (fleur['ouverture'], *fleur['teinte'])

@@ -7,6 +7,7 @@ Les deux fichiers sont liés au projet : les modifier sur le disque suffit, Touc
 exec(open(project.folder + '/vivant_setup.py', encoding='utf-8').read())
 
 Pour simuler de l'affluence : op('/project1/sc_etat').par.value2 = 4
+Pour faire courir un visiteur fictif après les animaux : op('/project1/sc_etat').par.value3 = 1
 """
 
 LARGEUR, HAUTEUR = 1280, 720
@@ -51,7 +52,7 @@ petit.par.format = 'rgba8fixed'
 
 # 2. Ce que le meneur écrit : la chaleur et le nombre de personnes. value2 ajoute des personnes fictives
 tableau = reseau.op('sc_etat') or reseau.create(constantCHOP, 'sc_etat')
-for rang, nom in enumerate(('chaleur', 'personnes', 'foule_en_plus')):
+for rang, nom in enumerate(('chaleur', 'personnes', 'foule_en_plus', 'chasseur_fictif')):
     setattr(tableau.par, f'name{rang}', nom)
 
 # 3. Les données des animaux et des fleurs, passées au shader dans une petite image

@@ -1,5 +1,5 @@
 # Portage de 04_Documentation/simulations/lignes.html, première version : les lignes de lumière.
-# 70 400 grains sont portés par un courant qui va de gauche à droite et qui contourne les personnes.
+# 70 400 grains sont portés par de grands remous sans direction d'ensemble, qui contournent les personnes.
 # Chaque grain est dessiné comme un petit carré dans une image qui s'efface lentement : sa trajectoire devient une ligne.
 # Les personnes viennent du masque porté par null1 (la Kinect sur le Mac). SIMULATION = True ajoute deux marcheurs fictifs.
 #
@@ -8,7 +8,7 @@ SIMULATION = globals().get('SIMULATION', False)
 COURANT = globals().get('COURANT', 1.3)
 GAIN_MASQUE = globals().get('GAIN_MASQUE', 2.0)
 FLOU_MASQUE = globals().get('FLOU_MASQUE', 3)
-MEANDRE = globals().get('MEANDRE', 0.02)
+REMOUS = globals().get('REMOUS', 0.11)
 TENUE = globals().get('TENUE', 0.95)
 ECLAT_DE_BASE = globals().get('ECLAT_DE_BASE', 0.07)
 TAILLE_GRAIN = globals().get('TAILLE_GRAIN', 0.0013)
@@ -105,6 +105,18 @@ def retour_de(nom, depart, format_pixels):
 if mouvement is None or fenetre is None:
     raise RuntimeError('null1 ou window1 introuvable dans /project1')
 
+# Le fond du courant : de grands remous lents qui tournent dans les deux sens, sans direction d'ensemble.
+# La projection couvre tout le sol : un courant qui traverse de gauche à droite donnait un sens à l'installation
+FOND_DU_COURANT = f'''
+float fond_du_courant(vec2 uv, float temps)
+{{
+    float remous = sin(uv.x * 6.3 + temps * 0.05) * sin(uv.y * 5.0 - temps * 0.04)
+                 + 0.6 * sin(uv.x * 3.1 - uv.y * 4.2 + temps * 0.03)
+                 + 0.35 * sin(uv.x * 11.0 + uv.y * 9.0 - temps * 0.06);
+    return {float(REMOUS)} * remous;
+}}
+'''
+
 HASARD = '''
 float hasard(vec3 p)
 {
@@ -115,34 +127,34 @@ float hasard(vec3 p)
 '''
 
 # 1. Présence : le masque des personnes, réduit et flouté à l'échelle d'un corps.
-# Rouge = présence, vert = présence × hauteur dans l'image : leur rapport donne la hauteur du centre de chaque personne
+# Rouge = présence, vert = présence × fond du courant : leur rapport donne le courant au centre de chaque personne
 reduit = obtenir('lg_masque_reduit', resolutionTOP)
 reduit.inputConnectors[0].connect(mouvement)
 fixer_taille(reduit, 160, 90, 'rgba8fixed')
-pese = shader('lg_masque_pese', '''out vec4 fragColor;
+pese = shader('lg_masque_pese', FOND_DU_COURANT + '''uniform vec4 uTemps;
+out vec4 fragColor;
 void main()
 {
     float presence = texture(sTD2DInputs[0], vUV.st).r;
-    fragColor = TDOutputSwizzle(vec4(presence, presence * vUV.t, 0.0, 1.0));
+    fragColor = TDOutputSwizzle(vec4(presence, presence * fond_du_courant(vUV.st, uTemps.x), 0.0, 1.0));
 }
 ''', (reduit,), (160, 90, 'rgba16float'))
 masque = obtenir('lg_masque', blurTOP)
 masque.inputConnectors[0].connect(pese)
 regler(masque, 'size', FLOU_MASQUE)
 
-# 2. Courant : il va de gauche à droite et contourne les personnes sans se vider derrière elles.
+# 2. Courant : de grands remous qui contournent les personnes sans se vider derrière elles.
 # La vitesse est tirée d'une fonction de courant (elle en est la pente, tournée d'un quart de tour) : rien ne s'y crée
 # ni ne s'y perd, donc les grains qui s'écartent devant une personne se rejoignent derrière elle, sans sillage vide.
 # Rouge et vert = vitesse, bleu = présence
-courant = shader('lg_courant', f'''#define SIMULATION {1 if SIMULATION else 0}
+courant = shader('lg_courant', FOND_DU_COURANT + f'''#define SIMULATION {1 if SIMULATION else 0}
 #define COURANT {float(COURANT)}
 #define GAIN_MASQUE {float(GAIN_MASQUE)}
 #define HAUTEUR_COURANT 288.0
-#define MEANDRE {float(MEANDRE)}
 uniform vec4 uTemps;
 out vec4 fragColor;
 
-// x = présence de 0 à 1, y = présence × hauteur du centre de la personne
+// x = présence de 0 à 1, y = présence × fond du courant au centre de la personne
 vec2 obstacle(vec2 uv)
 {{
     vec2 lu = texture(sTD2DInputs[0], uv).rg;
@@ -155,20 +167,18 @@ vec2 obstacle(vec2 uv)
         vec2 marcheur = 0.5 + 0.36 * vec2(sin(uTemps.x * 0.13 + rang * 2.4), cos(uTemps.x * 0.17 + rang * 1.3));
         vec2 ecart = (uv - marcheur) * vec2(1.0, {PROPORTION});
         float p = exp(-dot(ecart, ecart) * 900.0);
-        o += vec2(p, p * marcheur.y);
+        o += vec2(p, p * fond_du_courant(marcheur, uTemps.x));
     }}
     o /= max(o.x, 1.0);
 #endif
     return o;
 }}
 
-// Hors des personnes elle vaut la hauteur (courant droit). Dans une personne elle est constante (vitesse nulle)
+// Hors des personnes elle vaut le fond du courant. Dans une personne elle est constante (vitesse nulle)
 float fonction_de_courant(vec2 uv)
 {{
     vec2 o = obstacle(uv);
-    // Deux grandes ondulations lentes font serpenter les lignes. Elles s'effacent dans une personne
-    float meandre = sin(uv.x * 5.0 + uTemps.x * 0.05) * cos(uv.y * 4.0 - uTemps.x * 0.04) + 0.6 * sin(uv.x * 11.0 - uv.y * 7.0 + uTemps.x * 0.07);
-    return COURANT * HAUTEUR_COURANT * (uv.y * (1.0 - o.x) + o.y + MEANDRE * meandre * (1.0 - o.x));
+    return COURANT * HAUTEUR_COURANT * (fond_du_courant(uv, uTemps.x) * (1.0 - o.x) + o.y);
 }}
 
 void main()
@@ -195,7 +205,7 @@ void main()
     vec4 etat = texelFetch(sTD2DInputs[0], ivec2(gl_FragCoord.xy), 0);
     float tirage = hasard(vec3(gl_FragCoord.xy, uTemps.x));
     bool dehors = etat.x < 0.0 || etat.x > 1.0 || etat.y < 0.0 || etat.y > 1.0;
-    if (etat.a < 0.5 || dehors || tirage < 0.0012)
+    if (etat.a < 0.5 || dehors || tirage < 0.002)
     {
         fragColor = TDOutputSwizzle(vec4(hasard(vec3(gl_FragCoord.xy, uTemps.x + 1.0)), hasard(vec3(gl_FragCoord.yx, uTemps.x + 5.0)), 0.0, 1.0));
         return;

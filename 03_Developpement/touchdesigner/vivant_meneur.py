@@ -35,7 +35,10 @@ PETALE_EAU, PETALE_LAVE = (1.0, 0.25, 0.55), (1.0, 0.75, 0.2)
 # Faune
 PLACES_FAUNE = 34
 MEMOIRE = 300
-DISTANCE_DE_CONFORT = 85.0
+# Les animaux fuient quiconque entre dans ce rayon, d'autant plus fort qu'il est près : on peut les pourchasser
+DISTANCE_DE_FUITE = 115.0
+# Part de la taille dessinée qu'un animal garde libre autour de lui
+PLACE_GARDEE = 0.8
 ESPECES = ('baleine', 'raie', 'poisson', 'salamandre', 'phenix', 'serpent', 'papillon')
 MONDES = (
     {'vivant': (0.5, 1.1, 1.6), 'faune': (
@@ -102,6 +105,19 @@ def compter_le_repos(visiteur):
         visiteur['repos'] += 1
 
 
+chasseur = {'x': 160.0, 'y': 90.0, 'vx': 0.0, 'vy': 0.0, 'repos': 0, 'absence': 0, 'vu': True, 'ancre': (160.0, 90.0)}
+
+
+def promener_le_chasseur_fictif():
+    """Un visiteur fictif qui parcourt le sol, pour essayer la fuite des animaux sans personne sous la Kinect."""
+    temps = etat['temps']
+    x = LARGEUR_SOL * (0.5 + 0.4 * math.sin(temps * 0.011))
+    y = HAUTEUR_SOL * (0.5 + 0.38 * math.sin(temps * 0.017 + 1.0))
+    chasseur['vx'], chasseur['vy'] = x - chasseur['x'], y - chasseur['y']
+    chasseur['x'], chasseur['y'] = x, y
+    compter_le_repos(chasseur)
+
+
 def est_immobile(visiteur):
     return visiteur['repos'] > IMAGES_POUR_ETRE_IMMOBILE
 
@@ -161,7 +177,7 @@ def peupler():
                 habitant = {
                     'espece': ESPECES.index(modele['espece']), 'monde': monde, 'teinte': description['vivant'], 'meneur': meneur,
                     'x': 40 + random.random() * (LARGEUR_SOL - 80), 'y': 30 + random.random() * (HAUTEUR_SOL - 60),
-                    'cap': cap, 'virage': 0.0, 'nage': random.random() * 6.28, 'eclat': 0.0,
+                    'cap': cap, 'virage': 0.0, 'nage': random.random() * 6.28, 'eclat': 0.0, 'elan': 0.0,
                     'caps': [cap] * MEMOIRE, 'instant': 0,
                     'taille': modele['taille'] * (0.8 + random.random() * 0.4),
                     'allure': modele['allure'] * (0.85 + random.random() * 0.3), 'battement': modele['battement']}
@@ -175,25 +191,23 @@ def ecart_vers(habitant, angle_vise):
 
 
 def reagir_aux_visiteurs(habitant):
-    """S'écarte de celui qui approche, tourne autour de celui qui s'arrête, éclate si on lui fonce dessus."""
+    """Fuit quiconque approche, immobile ou non, en prenant de l'élan. Éclate si on lui fonce dessus."""
     consigne = 0.0
     rayon_corps = max(9.0, habitant['taille'] * 0.04)
     for visiteur in visiteurs:
         dx, dy = habitant['x'] - visiteur['x'], habitant['y'] - visiteur['y']
         distance = math.hypot(dx, dy)
-        immobile = est_immobile(visiteur)
-        if not immobile and distance < rayon_corps:
+        if not est_immobile(visiteur) and distance < rayon_corps:
             habitant['eclat'] = 1.0
-        if distance < DISTANCE_DE_CONFORT:
-            urgence = 1 - distance / DISTANCE_DE_CONFORT
-            consigne += ecart_vers(habitant, math.atan2(dy, dx)) * 0.02 * urgence * (0.5 if immobile else 1.0)
-        elif immobile and distance < 160:
-            consigne += ecart_vers(habitant, math.atan2(-dy, -dx) + 1.25) * 0.01
+        if distance < DISTANCE_DE_FUITE:
+            urgence = 1 - distance / DISTANCE_DE_FUITE
+            consigne += ecart_vers(habitant, math.atan2(dy, dx)) * 0.12 * urgence
+            habitant['elan'] = max(habitant['elan'], urgence)
     return consigne
 
 
 def rayon_de(habitant):
-    return habitant['taille'] / 4 * 0.42
+    return habitant['taille'] / 8 * PLACE_GARDEE
 
 
 def eviter_les_autres(habitant):
@@ -208,9 +222,13 @@ def eviter_les_autres(habitant):
         if distance >= espace:
             continue
         urgence = 1 - distance / espace
-        consigne += ecart_vers(habitant, math.atan2(dy, dx)) * 0.03 * urgence
-        habitant['x'] += dx / distance * 0.25 * urgence
-        habitant['y'] += dy / distance * 0.25 * urgence
+        consigne += ecart_vers(habitant, math.atan2(dy, dx)) * 0.06 * urgence
+        # Les petits cèdent la place aux gros : chacun est repoussé en proportion de la taille de l'autre
+        part = autre['taille'] / (habitant['taille'] + autre['taille'])
+        # Rattrape à chaque image un tiers de l'empiètement : deux corps ne restent jamais l'un sur l'autre
+        recul = (espace - distance) * 0.33 * part
+        habitant['x'] += dx / distance * recul
+        habitant['y'] += dy / distance * recul
     return consigne
 
 
@@ -223,27 +241,49 @@ def suivre_le_groupe(habitant):
     return rappel + ecart_vers(habitant, meneur['cap']) * 0.008
 
 
+def flaner(habitant, rang):
+    """Une errance à deux rythmes : de larges courbes, et de temps en temps un crochet."""
+    temps = etat['temps']
+    return math.sin(temps * 0.011 + rang * 1.7) * 0.006 + math.sin(temps * 0.037 + rang * 4.1) ** 5 * 0.012
+
+
+def rentrer_par_l_autre_bord(habitant):
+    """Un animal qui sort du sol en fuyant revient par le bord opposé : on peut le chasser hors du sol."""
+    rayon = habitant['taille'] / 8
+    if habitant['x'] < -rayon:
+        habitant['x'] = LARGEUR_SOL + rayon
+    elif habitant['x'] > LARGEUR_SOL + rayon:
+        habitant['x'] = -rayon
+    if habitant['y'] < -rayon:
+        habitant['y'] = HAUTEUR_SOL + rayon
+    elif habitant['y'] > HAUTEUR_SOL + rayon:
+        habitant['y'] = -rayon
+
+
 def vivre(habitant, rang):
     marge = min(45.0, 12 + habitant['taille'] * 0.07)
-    consigne = (math.sin(etat['temps'] * 0.006 + rang * 1.7) * 0.0015 + reagir_aux_visiteurs(habitant)
-                + suivre_le_groupe(habitant) + eviter_les_autres(habitant))
+    consigne = flaner(habitant, rang) + reagir_aux_visiteurs(habitant) + suivre_le_groupe(habitant) + eviter_les_autres(habitant)
     dehors = (habitant['x'] < marge or habitant['x'] > LARGEUR_SOL - marge
               or habitant['y'] < marge or habitant['y'] > HAUTEUR_SOL - marge)
-    if dehors:
+    en_fuite = habitant['elan'] > 0.15
+    if dehors and not en_fuite:
         vers_le_centre = math.atan2(HAUTEUR_SOL / 2 - habitant['y'], LARGEUR_SOL / 2 - habitant['x'])
-        consigne += ecart_vers(habitant, vers_le_centre) * 0.02
-    # Les gros animaux tournent plus lentement
-    souplesse = 60 / (60 + habitant['taille'] * 0.3)
-    habitant['virage'] += (consigne * souplesse - habitant['virage']) * 0.06
+        consigne += ecart_vers(habitant, vers_le_centre) * 0.03
+    # Les gros animaux tournent plus lentement, sauf quand ils fuient
+    souplesse = 1.0 if en_fuite else 60 / (60 + habitant['taille'] * 0.15)
+    habitant['virage'] += (consigne * souplesse - habitant['virage']) * (0.2 if en_fuite else 0.08)
     habitant['cap'] += habitant['virage']
     habitant['instant'] = (habitant['instant'] + 1) % MEMOIRE
     habitant['caps'][habitant['instant']] = habitant['cap']
-    glisse = 0.75 + 0.25 * math.sin(habitant['nage'])
-    allure = habitant['allure'] * glisse * (1 + habitant['eclat'] * 0.6)
+    # La nage avance par poussées : forte quand la queue bat, presque nulle entre deux battements
+    poussee = 0.55 + 0.45 * math.sin(habitant['nage'])
+    allure = habitant['allure'] * poussee * (1.3 + 2.6 * habitant['elan'] + 0.6 * habitant['eclat'])
     habitant['x'] += math.cos(habitant['cap']) * allure
     habitant['y'] += math.sin(habitant['cap']) * allure
-    habitant['nage'] += habitant['battement'] * (1 + habitant['eclat'])
+    rentrer_par_l_autre_bord(habitant)
+    habitant['nage'] += habitant['battement'] * (1.5 + 2.0 * habitant['elan'] + habitant['eclat'])
     habitant['eclat'] *= 0.94
+    habitant['elan'] *= 0.975
 
 
 def cap_il_y_a(habitant, images):
@@ -254,7 +294,7 @@ def cap_il_y_a(habitant, images):
 def mesurer_la_posture(habitant):
     """Le corps suit le chemin de la tête : chaque partie garde le cap que la tête avait en y passant."""
     longueur = habitant['taille'] / 4 * 0.9
-    traversee = longueur / habitant['allure']
+    traversee = longueur / (habitant['allure'] * (1.3 + 2.6 * habitant['elan']))
     tour_milieu = habitant['cap'] - cap_il_y_a(habitant, traversee / 2)
     tour_queue = habitant['cap'] - cap_il_y_a(habitant, traversee)
     return borner(tour_milieu * 2, -1, 1), borner((tour_queue - tour_milieu) * 2, -1, 1)
@@ -281,7 +321,12 @@ def onFrameStart(frame):
     etat['temps'] += 1
     if not habitants:
         peupler()
+    if chasseur in visiteurs:
+        visiteurs.remove(chasseur)
     suivre_les_personnes()
+    if tableau.par.value3.eval() > 0.5:
+        promener_le_chasseur_fictif()
+        visiteurs.append(chasseur)
     mesurer_l_affluence(int(tableau.par.value2.eval()))
     cultiver_le_jardin()
     for rang, habitant in enumerate(habitants):

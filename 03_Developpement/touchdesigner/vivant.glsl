@@ -74,7 +74,8 @@ vec3 habiller(vec2 q, float forme)
 vec3 baleine(vec2 q)
 {
     q = assouplir(q);
-    q.y -= sin(nage - q.x * 2.5) * 0.06 * smoothstep(0.3, -1.0, q.x);
+    // Tout l'arrière du corps ondule, de plus en plus vers la queue
+    q.y -= sin(nage - q.x * 3.0) * 0.16 * pow(smoothstep(0.45, -1.0, q.x), 1.5);
     float ax = q.x, ay = abs(q.y);
     float large = 0.25 * sqrt(clamp((0.94 - ax) / 0.5, 0.0, 1.0)) * (0.13 + 0.87 * pow(smoothstep(-0.7, 0.35, ax), 1.4));
     float tronc = smoothstep(large, large - 0.03, ay) * step(-0.72, ax);
@@ -82,7 +83,7 @@ vec3 baleine(vec2 q)
     float encoche = 0.12 * smoothstep(-0.84, -0.98, ax);
     float palmes = smoothstep(envergure, envergure - 0.03, ay) * smoothstep(encoche - 0.02, encoche + 0.02, ay) * step(ax, -0.64);
     float pedoncule = smoothstep(0.05, 0.02, ay) * step(ax, -0.62) * step(-0.86, ax);
-    float battement = 0.05 * sin(nage);
+    float battement = 0.09 * sin(nage);
     float nageoire = membre(vec2(ax, ay), vec2(0.3, 0.16), vec2(0.12, 0.3 + battement), vec2(0.075, 0.06));
     nageoire = max(nageoire, membre(vec2(ax, ay), vec2(0.12, 0.3 + battement), vec2(-0.12, 0.4 + battement), vec2(0.06, 0.02)));
     return habiller(q, max(max(tronc, nageoire), max(palmes, pedoncule)));
@@ -92,12 +93,13 @@ vec3 raie(vec2 q)
 {
     q = assouplir(q);
     float ax = q.x;
-    float ay = abs(q.y) * (1.0 + 0.22 * sin(nage - ax * 1.5));
+    // Les ailes battent : elles se replient et se déploient en une vague qui part de la tête
+    float ay = abs(q.y) * (1.0 + 0.5 * sin(nage - ax * 2.2));
     float pointe = ax + 0.3 * ay;
     float envergure = 0.9 * pow(clamp(1.0 - abs(pointe - 0.12) / 0.4, 0.0, 1.0), 1.5);
     float ailes = smoothstep(envergure, envergure - 0.04, ay);
     ailes = max(ailes, smoothstep(1.0, 0.8, length(vec2((ax - 0.05) / 0.52, ay / 0.2))));
-    float queue = smoothstep(0.035, 0.012, abs(q.y - sin(nage - ax * 4.0) * 0.04)) * step(ax, -0.3) * step(-0.97, ax);
+    float queue = smoothstep(0.035, 0.012, abs(q.y - sin(nage - ax * 5.0) * 0.1 * smoothstep(-0.3, -0.97, ax))) * step(ax, -0.3) * step(-0.97, ax);
     float cornes = membre(vec2(ax, abs(q.y)), vec2(0.45, 0.1), vec2(0.7, 0.15), vec2(0.05, 0.025));
     return habiller(q, max(max(ailes, queue), cornes));
 }
@@ -115,7 +117,7 @@ vec3 poisson(vec2 q)
 vec3 salamandre(vec2 q)
 {
     q = assouplir(q);
-    q.y -= sin(nage - q.x * 4.5) * 0.13 * smoothstep(0.5, -1.0, q.x);
+    q.y -= sin(nage - q.x * 4.5) * 0.2 * smoothstep(0.6, -1.0, q.x);
     float ax = q.x, ay = abs(q.y);
     float large = 0.135 * pow(smoothstep(-1.0, -0.1, ax), 0.8) * (1.0 - 0.25 * smoothstep(0.3, 0.55, ax)) + 0.012;
     float tronc = smoothstep(large, large - 0.03, ay) * step(ax, 0.6) * step(-0.98, ax);
@@ -139,7 +141,7 @@ vec3 phenix(vec2 q)
 {
     q = assouplir(q);
     float ax = q.x, ay = abs(q.y);
-    float battement = 0.72 + 0.28 * sin(nage);
+    float battement = 0.55 + 0.45 * sin(nage);
     float pointe = ax + 0.45 * ay;
     float envergure = 0.95 * battement * pow(clamp(1.0 - abs(pointe - 0.3) / 0.34, 0.0, 1.0), 1.2);
     float plumes = 0.93 + 0.07 * cos(ay * 30.0);
@@ -159,7 +161,7 @@ vec3 phenix(vec2 q)
 vec3 serpent(vec2 q)
 {
     q = assouplir(q);
-    q.y -= sin(nage - q.x * 7.0) * 0.15 * smoothstep(0.8, 0.2, q.x);
+    q.y -= sin(nage - q.x * 7.0) * 0.22 * smoothstep(0.85, 0.1, q.x);
     float ax = q.x, ay = abs(q.y);
     float large = 0.075 * pow(smoothstep(-0.98, -0.3, ax), 0.7) + 0.008;
     float tronc = smoothstep(large, large - 0.03, ay) * step(ax, 0.72) * step(-0.98, ax);

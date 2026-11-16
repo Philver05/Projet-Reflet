@@ -25,8 +25,8 @@ INERTIE_DE_LA_CHALEUR = 0.004
 # Fleurs
 PLACES_FLEURS = 12
 # La personne se tient sur sa fleur et la cache en partie : les pétales doivent dépasser largement son corps
-RAYON_FLEUR_MIN, RAYON_FLEUR_MAX = 34.0, 52.0
-ATTENTE_AVANT_FLEUR = 25
+RAYON_FLEUR_MIN, RAYON_FLEUR_MAX = 58.0, 76.0
+ATTENTE_AVANT_FLEUR = 45
 PETALE_EAU, PETALE_LAVE = (1.0, 0.25, 0.55), (1.0, 0.75, 0.2)
 
 # Faune

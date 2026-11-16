@@ -74,6 +74,9 @@ meneur.par.active = True
 code_vivant = reseau.op('sc_vivant_code') or reseau.create(textDAT, 'sc_vivant_code')
 lier_au_fichier(code_vivant, 'vivant.glsl')
 vivant = creer_shader('sc_vivant', code_vivant, (donnees,))
+# Le temps fait scintiller les points des fleurs
+vivant.par.vec0name = 'uTemps'
+vivant.par.vec0valuex.expr = 'absTime.seconds % 3600'
 code_scene = reseau.op('sc_scene_code') or reseau.create(textDAT, 'sc_scene_code')
 code_scene.text = '''out vec4 fragColor;
 void main()

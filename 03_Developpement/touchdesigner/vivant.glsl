@@ -197,13 +197,16 @@ vec2 placer(vec2 ecart, float angle, float rayon)
     return vec2(dot(ecart, vec2(c, s)), dot(ecart, vec2(-s, c))) / rayon;
 }
 
-// Trois couronnes de pétales qui s'ouvrent. Renvoie la couleur et l'opacité
+// Trois couronnes de pétales qui s'ouvrent, faites des mêmes points de lumière que les animaux.
+// Renvoie la lumière et l'opacité : la fleur assombrit un peu les lignes qu'elle recouvre
 vec4 fleur(vec2 q, float ouverture, vec3 petale)
 {
     float r = length(q);
     float angle = atan(q.y, q.x);
-    vec3 c = vec3(0.0);
-    float alpha = 0.0;
+    vec3 lumiere = vec3(0.0);
+    float pleine = 0.0;
+    nage = uTemps.x * 0.6;
+    eclat = 0.0;
     for (int k = 0; k < 3; k++)
     {
         float rang = float(k);
@@ -211,13 +214,14 @@ vec4 fleur(vec2 q, float ouverture, vec3 petale)
         float portee = ouverture * (0.92 - 0.27 * rang);
         float bord = portee * (0.5 + 0.5 * pow(abs(cos(angle * petales * 0.5 + rang * 0.9)), 0.6));
         float dedans = smoothstep(bord, bord - 0.07, r);
-        vec3 couche = mix(petale, vec3(1.0, 0.95, 0.9), 0.22 * rang) * (0.35 + 0.9 * r / (portee + 0.001));
-        c = mix(c, couche, dedans);
-        alpha = max(alpha, dedans);
+        // Les couronnes du centre sont plus claires et plus vives
+        teinte = mix(petale, vec3(1.0, 0.95, 0.9), 0.22 * rang) * (1.0 + 0.5 * rang);
+        lumiere += habiller(q, dedans);
+        pleine = max(pleine, dedans);
     }
-    float coeur = smoothstep(0.13, 0.05, r / (ouverture + 0.001));
-    c = mix(c, vec3(1.0, 0.85, 0.3), coeur);
-    return vec4(c * 1.3, alpha * 0.96);
+    float coeur = smoothstep(0.16, 0.04, r / (ouverture + 0.001));
+    lumiere += vec3(1.0, 0.85, 0.3) * coeur * 0.9;
+    return vec4(lumiere, pleine * 0.55);
 }
 
 void main()
@@ -249,7 +253,7 @@ void main()
         if (place.z <= 0.0 || dot(ecart, ecart) > place.z * place.z) continue;
         vec4 petales = texelFetch(sTD2DInputs[0], ivec2(i, 4), 0);
         vec4 dessin = fleur(placer(ecart, place.w, place.z), petales.x, petales.gba);
-        lumiere = mix(lumiere, dessin.rgb, dessin.a);
+        lumiere = lumiere * (1.0 - dessin.a) + dessin.rgb;
         opacite = max(opacite, dessin.a);
     }
 

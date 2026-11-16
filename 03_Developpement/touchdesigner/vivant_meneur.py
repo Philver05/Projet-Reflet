@@ -16,7 +16,10 @@ LARGEUR_SOL, HAUTEUR_SOL = 320.0, 180.0
 SURFACE_MIN = 25              # en pixels de sv_petit : en dessous, une tache n'est pas une personne
 SAUT_MAX = 45.0               # distance au-delà de laquelle une tache est une nouvelle personne
 IMAGES_AVANT_OUBLI = 20
-VITESSE_IMMOBILE = 0.12       # en unités de sol par image
+# Une personne arrêtée bouge encore : elle se balance, tourne la tête. Elle est à l'arrêt tant qu'elle reste
+# dans un cercle de ce rayon autour de l'endroit où elle s'est posée
+RAYON_D_ARRET = 12.0
+IMAGES_POUR_ETRE_IMMOBILE = 20
 
 # Affluence
 FOULE_POUR_LA_LAVE = 5
@@ -76,7 +79,7 @@ def suivre_les_personnes():
         libres = [v for v in visiteurs if not v['vu']]
         proche = min(libres, key=lambda v: math.hypot(v['x'] - x, v['y'] - y), default=None)
         if proche is None or math.hypot(proche['x'] - x, proche['y'] - y) > SAUT_MAX:
-            visiteurs.append({'x': x, 'y': y, 'vx': 0.0, 'vy': 0.0, 'repos': 0, 'absence': 0, 'vu': True})
+            visiteurs.append({'x': x, 'y': y, 'vx': 0.0, 'vy': 0.0, 'repos': 0, 'absence': 0, 'vu': True, 'ancre': (x, y)})
             continue
         ancien_x, ancien_y = proche['x'], proche['y']
         proche['x'] += (x - proche['x']) * 0.35
@@ -86,12 +89,21 @@ def suivre_les_personnes():
         proche['vu'] = True
     for visiteur in visiteurs:
         visiteur['absence'] = 0 if visiteur['vu'] else visiteur['absence'] + 1
-        visiteur['repos'] = visiteur['repos'] + 1 if est_immobile(visiteur) else 0
+        compter_le_repos(visiteur)
     visiteurs[:] = [v for v in visiteurs if v['absence'] <= IMAGES_AVANT_OUBLI]
 
 
+def compter_le_repos(visiteur):
+    """Compte les images passées près de l'ancre. S'en éloigner déplace l'ancre et remet le compte à zéro."""
+    if math.hypot(visiteur['x'] - visiteur['ancre'][0], visiteur['y'] - visiteur['ancre'][1]) > RAYON_D_ARRET:
+        visiteur['ancre'] = (visiteur['x'], visiteur['y'])
+        visiteur['repos'] = 0
+    else:
+        visiteur['repos'] += 1
+
+
 def est_immobile(visiteur):
-    return math.hypot(visiteur['vx'], visiteur['vy']) < VITESSE_IMMOBILE
+    return visiteur['repos'] > IMAGES_POUR_ETRE_IMMOBILE
 
 
 # ---------- Affluence : l'eau par défaut, la lave quand il y a du monde ----------

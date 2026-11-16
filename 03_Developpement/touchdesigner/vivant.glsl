@@ -1,0 +1,257 @@
+// Dessine la faune et les fleurs par-dessus les lignes. Portage des shaders de 04_Documentation/simulations/lignes.html.
+// Entrée 0 : sc_donnees, une colonne par animal ou par fleur (voir vivant_meneur.py).
+// Chaque animal est fait de points de lumière avec un contour brillant, vu du dessus, la tête vers +x.
+// Sortie : rouge, vert, bleu = lumière à ajouter. Alpha = opacité des fleurs, qui cachent les lignes.
+
+uniform vec4 uTemps;
+out vec4 fragColor;
+
+const int PLACES_FAUNE = 34;
+const int PLACES_FLEURS = 12;
+const vec2 SOL = vec2(320.0, 180.0);
+
+// Réglages de l'animal en cours de dessin
+vec3 teinte;
+float nage;
+float eclat;
+float pliAvant;
+float pliArriere;
+
+float hasard(vec3 p)
+{
+    p = fract(p * vec3(0.1031, 0.1030, 0.0973));
+    p += dot(p, p.yxz + 33.33);
+    return fract((p.x + p.y) * p.z);
+}
+
+// Écart du corps par rapport à l'axe, à la distance s de la tête (0) à la queue (1)
+float epine(float s)
+{
+    float milieu = 0.5 * (pliAvant + pliArriere);
+    float angle = 0.0, ecart = 0.0;
+    for (int i = 0; i < 12; i++)
+    {
+        float u = (float(i) + 0.5) / 12.0;
+        float part = clamp(s * 12.0 - float(i), 0.0, 1.0);
+        float k = u < 0.5 ? mix(pliAvant, milieu, u * 2.0) : mix(milieu, pliArriere, u * 2.0 - 1.0);
+        angle += k * part / 12.0;
+        ecart += angle * part / 12.0;
+    }
+    return ecart;
+}
+
+float membre(vec2 p, vec2 a, vec2 b, vec2 rayons)
+{
+    vec2 pa = p - a, ba = b - a;
+    float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
+    float rayon = mix(rayons.x, rayons.y, h);
+    return smoothstep(rayon, rayon - 0.025, length(pa - ba * h));
+}
+
+// Courbe le corps le long du chemin de la tête, et le disperse en poussière quand l'animal éclate
+vec2 assouplir(vec2 q)
+{
+    vec2 bloc = floor(q * 90.0);
+    q += (vec2(hasard(vec3(bloc, 1.0)), hasard(vec3(bloc, 2.0))) - 0.5) * eclat * 0.3;
+    q.y -= epine(clamp((0.85 - q.x) / 1.8, 0.0, 1.0)) * 1.2;
+    return q;
+}
+
+// Remplit une forme de points de lumière qui scintillent, avec un contour brillant
+vec3 habiller(vec2 q, float forme)
+{
+    float contour = forme * (1.0 - forme) * 4.0 * (1.0 - eclat);
+    vec2 maille = q * 85.0;
+    vec2 caseGrain = floor(maille);
+    float tirage = hasard(vec3(caseGrain, 3.0));
+    vec2 decalage = vec2(hasard(vec3(caseGrain, 4.0)), hasard(vec3(caseGrain, 5.0))) - 0.5;
+    float point = smoothstep(0.32, 0.08, length(fract(maille) - 0.5 - decalage * 0.5)) * step(0.3, tirage);
+    float scintille = 0.5 + 0.5 * sin(nage * 3.0 + tirage * 40.0);
+    float lueur = forme * (0.05 + 0.12 * smoothstep(0.0, 1.0, forme));
+    return teinte * (lueur + contour * 0.55 + point * forme * (0.35 + tirage) * scintille);
+}
+
+vec3 baleine(vec2 q)
+{
+    q = assouplir(q);
+    q.y -= sin(nage - q.x * 2.5) * 0.06 * smoothstep(0.3, -1.0, q.x);
+    float ax = q.x, ay = abs(q.y);
+    float large = 0.25 * sqrt(clamp((0.94 - ax) / 0.5, 0.0, 1.0)) * (0.13 + 0.87 * pow(smoothstep(-0.7, 0.35, ax), 1.4));
+    float tronc = smoothstep(large, large - 0.03, ay) * step(-0.72, ax);
+    float envergure = 0.3 * smoothstep(-0.66, -0.86, ax) * smoothstep(-1.0, -0.92, ax);
+    float encoche = 0.12 * smoothstep(-0.84, -0.98, ax);
+    float palmes = smoothstep(envergure, envergure - 0.03, ay) * smoothstep(encoche - 0.02, encoche + 0.02, ay) * step(ax, -0.64);
+    float pedoncule = smoothstep(0.05, 0.02, ay) * step(ax, -0.62) * step(-0.86, ax);
+    float battement = 0.05 * sin(nage);
+    float nageoire = membre(vec2(ax, ay), vec2(0.3, 0.16), vec2(0.12, 0.3 + battement), vec2(0.075, 0.06));
+    nageoire = max(nageoire, membre(vec2(ax, ay), vec2(0.12, 0.3 + battement), vec2(-0.12, 0.4 + battement), vec2(0.06, 0.02)));
+    return habiller(q, max(max(tronc, nageoire), max(palmes, pedoncule)));
+}
+
+vec3 raie(vec2 q)
+{
+    q = assouplir(q);
+    float ax = q.x;
+    float ay = abs(q.y) * (1.0 + 0.22 * sin(nage - ax * 1.5));
+    float pointe = ax + 0.3 * ay;
+    float envergure = 0.9 * pow(clamp(1.0 - abs(pointe - 0.12) / 0.4, 0.0, 1.0), 1.5);
+    float ailes = smoothstep(envergure, envergure - 0.04, ay);
+    ailes = max(ailes, smoothstep(1.0, 0.8, length(vec2((ax - 0.05) / 0.52, ay / 0.2))));
+    float queue = smoothstep(0.035, 0.012, abs(q.y - sin(nage - ax * 4.0) * 0.04)) * step(ax, -0.3) * step(-0.97, ax);
+    float cornes = membre(vec2(ax, abs(q.y)), vec2(0.45, 0.1), vec2(0.7, 0.15), vec2(0.05, 0.025));
+    return habiller(q, max(max(ailes, queue), cornes));
+}
+
+vec3 poisson(vec2 q)
+{
+    q.y -= sin(nage - q.x * 3.5) * 0.11 * smoothstep(0.35, -0.9, q.x);
+    float profil = 0.2 * smoothstep(-0.7, -0.05, q.x) * smoothstep(0.92, 0.5, q.x) + 0.035 * step(-0.72, q.x) * step(q.x, 0.0);
+    float queue = 0.2 * smoothstep(-0.6, -0.95, q.x) * step(-0.97, q.x);
+    float nageoires = 0.085 * exp(-pow((q.x - 0.25) / 0.09, 2.0));
+    float epaisseur = max(profil + nageoires, queue);
+    return habiller(q, smoothstep(epaisseur, epaisseur - 0.045, abs(q.y)) * step(0.001, epaisseur));
+}
+
+vec3 salamandre(vec2 q)
+{
+    q = assouplir(q);
+    q.y -= sin(nage - q.x * 4.5) * 0.13 * smoothstep(0.5, -1.0, q.x);
+    float ax = q.x, ay = abs(q.y);
+    float large = 0.135 * pow(smoothstep(-1.0, -0.1, ax), 0.8) * (1.0 - 0.25 * smoothstep(0.3, 0.55, ax)) + 0.012;
+    float tronc = smoothstep(large, large - 0.03, ay) * step(ax, 0.6) * step(-0.98, ax);
+    float tete = smoothstep(1.0, 0.75, length(vec2((ax - 0.66) / 0.24, ay / (0.17 - 0.1 * smoothstep(0.66, 0.9, ax)))));
+    float cote = sign(q.y);
+    float pattes = 0.0;
+    for (int k = 0; k < 2; k++)
+    {
+        float attache = k == 0 ? 0.4 : -0.08;
+        float pas = 0.09 * sin(nage * 2.0 + float(k) * 3.1416) * cote;
+        vec2 genou = vec2(attache - 0.03, 0.25);
+        vec2 pied = vec2(attache + pas + 0.1, 0.36);
+        pattes = max(pattes, membre(vec2(ax, ay), vec2(attache, 0.08), genou, vec2(0.05, 0.04)));
+        pattes = max(pattes, membre(vec2(ax, ay), genou, pied, vec2(0.04, 0.03)));
+        pattes = max(pattes, smoothstep(0.065, 0.04, length(vec2(ax, ay) - pied)));
+    }
+    return habiller(q, max(max(tronc, tete), pattes));
+}
+
+vec3 phenix(vec2 q)
+{
+    q = assouplir(q);
+    float ax = q.x, ay = abs(q.y);
+    float battement = 0.72 + 0.28 * sin(nage);
+    float pointe = ax + 0.45 * ay;
+    float envergure = 0.95 * battement * pow(clamp(1.0 - abs(pointe - 0.3) / 0.34, 0.0, 1.0), 1.2);
+    float plumes = 0.93 + 0.07 * cos(ay * 30.0);
+    float ailes = smoothstep(envergure * plumes, envergure * plumes - 0.04, ay);
+    float tronc = smoothstep(1.0, 0.75, length(vec2((ax - 0.08) / 0.46, ay / 0.1)));
+    float tete = max(smoothstep(0.1, 0.07, length(vec2(ax - 0.56, ay))), membre(vec2(ax, ay), vec2(0.6, 0.0), vec2(0.78, 0.0), vec2(0.05, 0.008)));
+    float traine = 0.0;
+    for (int k = -1; k <= 1; k++)
+    {
+        float cote = float(k);
+        float onde = sin(nage * 0.8 - ax * 5.0 + cote) * 0.05 * smoothstep(-0.3, -0.95, ax);
+        traine = max(traine, membre(vec2(ax, q.y - onde), vec2(-0.3, cote * 0.03), vec2(-0.96, cote * 0.24), vec2(0.05, 0.012)));
+    }
+    return habiller(q, max(max(ailes, tronc), max(tete, traine)));
+}
+
+vec3 serpent(vec2 q)
+{
+    q = assouplir(q);
+    q.y -= sin(nage - q.x * 7.0) * 0.15 * smoothstep(0.8, 0.2, q.x);
+    float ax = q.x, ay = abs(q.y);
+    float large = 0.075 * pow(smoothstep(-0.98, -0.3, ax), 0.7) + 0.008;
+    float tronc = smoothstep(large, large - 0.03, ay) * step(ax, 0.72) * step(-0.98, ax);
+    float tete = smoothstep(1.0, 0.75, length(vec2((ax - 0.76) / 0.17, ay / (0.12 - 0.07 * smoothstep(0.76, 0.93, ax)))));
+    float langue = membre(vec2(ax, ay), vec2(0.9, 0.0), vec2(0.99, 0.04), vec2(0.014, 0.008));
+    return habiller(q, max(max(tronc, tete), langue));
+}
+
+vec3 papillon(vec2 q)
+{
+    q = assouplir(q);
+    float pli = 0.25 + 0.75 * abs(sin(nage));
+    vec2 p = vec2(q.x, abs(q.y));
+    float haute = smoothstep(1.0, 0.8, length(vec2((p.x - 0.22 - 0.25 * p.y) / 0.3, (p.y - 0.5 * pli) / (0.42 * pli))));
+    float basse = smoothstep(1.0, 0.8, length(vec2((p.x + 0.28) / 0.22, (p.y - 0.33 * pli) / (0.27 * pli))));
+    float tronc = smoothstep(1.0, 0.7, length(vec2(p.x / 0.55, p.y / 0.05)));
+    return habiller(q, max(max(haute, basse), tronc));
+}
+
+vec3 dessiner_l_animal(int espece, vec2 q)
+{
+    if (espece == 0) return baleine(q);
+    if (espece == 1) return raie(q);
+    if (espece == 2) return poisson(q);
+    if (espece == 3) return salamandre(q);
+    if (espece == 4) return phenix(q);
+    if (espece == 5) return serpent(q);
+    return papillon(q);
+}
+
+// Ramène un point du sol dans le repère d'un dessin : centre à l'origine, tourné de `angle`, bord à la distance 1
+vec2 placer(vec2 ecart, float angle, float rayon)
+{
+    float c = cos(angle), s = sin(angle);
+    return vec2(dot(ecart, vec2(c, s)), dot(ecart, vec2(-s, c))) / rayon;
+}
+
+// Trois couronnes de pétales qui s'ouvrent. Renvoie la couleur et l'opacité
+vec4 fleur(vec2 q, float ouverture, vec3 petale)
+{
+    float r = length(q);
+    float angle = atan(q.y, q.x);
+    vec3 c = vec3(0.0);
+    float alpha = 0.0;
+    for (int k = 0; k < 3; k++)
+    {
+        float rang = float(k);
+        float petales = 6.0 + rang;
+        float portee = ouverture * (0.92 - 0.27 * rang);
+        float bord = portee * (0.5 + 0.5 * pow(abs(cos(angle * petales * 0.5 + rang * 0.9)), 0.6));
+        float dedans = smoothstep(bord, bord - 0.07, r);
+        vec3 couche = mix(petale, vec3(1.0, 0.95, 0.9), 0.22 * rang) * (0.35 + 0.9 * r / (portee + 0.001));
+        c = mix(c, couche, dedans);
+        alpha = max(alpha, dedans);
+    }
+    float coeur = smoothstep(0.13, 0.05, r / (ouverture + 0.001));
+    c = mix(c, vec3(1.0, 0.85, 0.3), coeur);
+    return vec4(c * 1.3, alpha * 0.96);
+}
+
+void main()
+{
+    vec2 sol = vUV.st * SOL;
+    vec3 lumiere = vec3(0.0);
+    float opacite = 0.0;
+
+    for (int i = 0; i < PLACES_FAUNE; i++)
+    {
+        vec4 place = texelFetch(sTD2DInputs[0], ivec2(i, 0), 0);
+        vec2 ecart = sol - place.xy;
+        if (place.z <= 0.0 || dot(ecart, ecart) > place.z * place.z) continue;
+        vec4 couleur = texelFetch(sTD2DInputs[0], ivec2(i, 2), 0);
+        if (couleur.r + couleur.g + couleur.b < 0.003) continue;
+        vec4 posture = texelFetch(sTD2DInputs[0], ivec2(i, 1), 0);
+        teinte = couleur.rgb;
+        nage = posture.x;
+        eclat = posture.y;
+        pliAvant = posture.z;
+        pliArriere = posture.w;
+        lumiere += dessiner_l_animal(int(couleur.a + 0.5), placer(ecart, place.w, place.z));
+    }
+
+    for (int i = 0; i < PLACES_FLEURS; i++)
+    {
+        vec4 place = texelFetch(sTD2DInputs[0], ivec2(i, 3), 0);
+        vec2 ecart = sol - place.xy;
+        if (place.z <= 0.0 || dot(ecart, ecart) > place.z * place.z) continue;
+        vec4 petales = texelFetch(sTD2DInputs[0], ivec2(i, 4), 0);
+        vec4 dessin = fleur(placer(ecart, place.w, place.z), petales.x, petales.gba);
+        lumiere = mix(lumiere, dessin.rgb, dessin.a);
+        opacite = max(opacite, dessin.a);
+    }
+
+    fragColor = TDOutputSwizzle(vec4(lumiere, opacite));
+}

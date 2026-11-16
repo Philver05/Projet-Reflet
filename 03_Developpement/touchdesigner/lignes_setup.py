@@ -71,6 +71,10 @@ def donner_le_temps(noeud):
         return
     par.expr = 'absTime.seconds % 3600'
     par.mode = ParMode.EXPRESSION
+    # uTemps.y porte la chaleur (0 = eau, 1 = lave), tenue par vivant_meneur.py dans sc_etat. Sans lui, on reste dans l'eau
+    chaleur = noeud.par.vec0valuey
+    chaleur.expr = "op('/project1/sc_etat').par.value0.eval() if op('/project1/sc_etat') else 0"
+    chaleur.mode = ParMode.EXPRESSION
 
 
 def shader(nom, texte, entrees, taille):
@@ -195,22 +199,27 @@ void main()
     }
     vec3 champ = texture(sTD2DInputs[1], etat.xy).xyz;
     vec2 position = etat.xy + champ.xy * vec2(1.0 / 512.0, 1.0 / 288.0);
-    float eveil = max(etat.z * 0.94, smoothstep(0.1, 0.6, champ.z));
+    float eveil = max(etat.z * 0.9, smoothstep(0.1, 0.6, champ.z));
     fragColor = TDOutputSwizzle(vec4(position, eveil, 1.0));
 }
 ''', (grains_retour, courant), (GRAINS_L, GRAINS_H, 'rgba32float'))
 regler(grains_retour, 'top', grains.name)
 
-# 4. Teinte de chaque grain : bleu profond au calme, presque blanc là où le courant est bousculé
+# 4. Teinte de chaque grain : couleur profonde au calme, presque blanche là où le courant est bousculé.
+# La palette glisse de l'eau (bleu) à la lave (rouge orangé) avec la chaleur
 teinte = shader('lg_teinte', HASARD + f'''#define ECLAT_DE_BASE {float(ECLAT_DE_BASE)}
+uniform vec4 uTemps;
 out vec4 fragColor;
 void main()
 {{
+    float dose = smoothstep(0.0, 1.0, uTemps.y);
+    vec3 calme = mix(vec3(0.05, 0.3, 1.0), vec3(1.0, 0.16, 0.02), dose);
+    vec3 vif = mix(vec3(0.6, 0.95, 1.0), vec3(1.0, 0.8, 0.3), dose);
     float eveil = texelFetch(sTD2DInputs[0], ivec2(gl_FragCoord.xy), 0).z;
     float tirage = hasard(vec3(gl_FragCoord.xy, 3.0));
     float eclat = pow(tirage, 5.0);
-    vec3 couleur = mix(vec3(0.05, 0.3, 1.0), vec3(0.6, 0.95, 1.0), eveil);
-    fragColor = TDOutputSwizzle(vec4(couleur * (ECLAT_DE_BASE * (0.3 + eclat * 2.0) + eveil * 0.035 * (0.4 + tirage)), 1.0));
+    vec3 couleur = mix(calme, vif, eveil);
+    fragColor = TDOutputSwizzle(vec4(couleur * (ECLAT_DE_BASE * (0.3 + eclat * 2.0) + eveil * 0.022 * (0.4 + tirage)), 1.0));
 }}
 ''', (grains,), (GRAINS_L, GRAINS_H, 'rgba16float'))
 
@@ -276,13 +285,14 @@ regler(traine_retour, 'top', traine.name)
 halo = obtenir('lg_halo', blurTOP)
 halo.inputConnectors[0].connect(traine)
 regler(halo, 'size', 14)
-finale = shader('lg_finale', '''out vec4 fragColor;
+finale = shader('lg_finale', '''uniform vec4 uTemps;
+out vec4 fragColor;
 void main()
 {
     vec2 uv = vUV.st;
     vec3 couleur = texture(sTD2DInputs[0], uv).rgb + texture(sTD2DInputs[1], uv).rgb * 0.9;
     couleur = 1.0 - exp(-couleur * 1.15);
-    couleur += vec3(0.0, 0.003, 0.012);
+    couleur += mix(vec3(0.0, 0.003, 0.012), vec3(0.012, 0.002, 0.0), smoothstep(0.0, 1.0, uTemps.y));
     vec2 centre = (uv - 0.5) * vec2(1.15, 1.0);
     couleur *= 1.0 - 0.6 * dot(centre, centre);
     float personne = texture(sTD2DInputs[2], uv).b;

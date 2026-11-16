@@ -1,0 +1,281 @@
+# Le meneur du vivant : à chaque image, il suit les personnes, mesure l'affluence, fait éclore les fleurs
+# et fait vivre les animaux. Il range tout dans DONNEES, que vivant.glsl lit pour dessiner.
+# Portage de la logique de 04_Documentation/simulations/lignes.html. Chargé par vivant_setup.py dans un Execute DAT.
+#
+# Le sol est mesuré en unités de 0 à 320 en largeur et de 0 à 180 en hauteur, comme la maquette.
+
+import math
+import random
+
+import cv2
+import numpy as np
+
+LARGEUR_SOL, HAUTEUR_SOL = 320.0, 180.0
+
+# Suivi des personnes
+SURFACE_MIN = 25              # en pixels de sv_petit : en dessous, une tache n'est pas une personne
+SAUT_MAX = 45.0               # distance au-delà de laquelle une tache est une nouvelle personne
+IMAGES_AVANT_OUBLI = 20
+VITESSE_IMMOBILE = 0.12       # en unités de sol par image
+
+# Affluence
+FOULE_POUR_LA_LAVE = 5
+INERTIE_DE_LA_CHALEUR = 0.004
+
+# Fleurs
+PLACES_FLEURS = 12
+# La personne se tient sur sa fleur et la cache en partie : les pétales doivent dépasser largement son corps
+RAYON_FLEUR_MIN, RAYON_FLEUR_MAX = 34.0, 52.0
+ATTENTE_AVANT_FLEUR = 25
+PETALE_EAU, PETALE_LAVE = (1.0, 0.25, 0.55), (1.0, 0.75, 0.2)
+
+# Faune
+PLACES_FAUNE = 34
+MEMOIRE = 300
+DISTANCE_DE_CONFORT = 85.0
+ESPECES = ('baleine', 'raie', 'poisson', 'salamandre', 'phenix', 'serpent', 'papillon')
+MONDES = (
+    {'vivant': (0.5, 1.1, 1.6), 'faune': (
+        {'espece': 'baleine', 'nombre': 1, 'taille': 470, 'allure': 0.42, 'battement': 0.045},
+        {'espece': 'raie', 'nombre': 2, 'taille': 230, 'allure': 0.5, 'battement': 0.06},
+        {'espece': 'poisson', 'nombre': 9, 'taille': 56, 'allure': 0.85, 'battement': 0.22, 'gregaire': True})},
+    {'vivant': (1.3, 0.55, 0.1), 'faune': (
+        {'espece': 'phenix', 'nombre': 1, 'taille': 460, 'allure': 0.6, 'battement': 0.07},
+        {'espece': 'salamandre', 'nombre': 2, 'taille': 320, 'allure': 0.5, 'battement': 0.09},
+        {'espece': 'serpent', 'nombre': 1, 'taille': 400, 'allure': 0.55, 'battement': 0.11},
+        {'espece': 'papillon', 'nombre': 8, 'taille': 74, 'allure': 0.75, 'battement': 0.3, 'gregaire': True})},
+)
+
+# Une ligne par sorte de donnée, une colonne par animal ou par fleur
+LIGNE_PLACE, LIGNE_POSTURE, LIGNE_TEINTE, LIGNE_FLEUR, LIGNE_PETALES = 0, 1, 2, 3, 4
+DONNEES = np.zeros((5, 64, 4), dtype=np.float32)
+
+visiteurs = []
+fleurs = []
+habitants = []
+etat = {'chaleur': 0.0, 'temps': 0}
+
+
+# ---------- Suivi des personnes ----------
+
+def lire_les_taches():
+    """Renvoie le centre, en unités de sol, de chaque tache du masque assez grande pour être une personne."""
+    masque = op('sv_petit').numpyArray()[..., 0]
+    hauteur, largeur = masque.shape
+    nombre, _, mesures, centres = cv2.connectedComponentsWithStats((masque > 0.5).astype(np.uint8), connectivity=8)
+    return [(centres[i][0] / largeur * LARGEUR_SOL, centres[i][1] / hauteur * HAUTEUR_SOL)
+            for i in range(1, nombre) if mesures[i, cv2.CC_STAT_AREA] >= SURFACE_MIN]
+
+
+def suivre_les_personnes():
+    """Rattache chaque tache à la personne la plus proche de l'image d'avant, pour lui garder son identité."""
+    taches = lire_les_taches()
+    for visiteur in visiteurs:
+        visiteur['vu'] = False
+    for x, y in taches:
+        libres = [v for v in visiteurs if not v['vu']]
+        proche = min(libres, key=lambda v: math.hypot(v['x'] - x, v['y'] - y), default=None)
+        if proche is None or math.hypot(proche['x'] - x, proche['y'] - y) > SAUT_MAX:
+            visiteurs.append({'x': x, 'y': y, 'vx': 0.0, 'vy': 0.0, 'repos': 0, 'absence': 0, 'vu': True})
+            continue
+        ancien_x, ancien_y = proche['x'], proche['y']
+        proche['x'] += (x - proche['x']) * 0.35
+        proche['y'] += (y - proche['y']) * 0.35
+        proche['vx'] += (proche['x'] - ancien_x - proche['vx']) * 0.2
+        proche['vy'] += (proche['y'] - ancien_y - proche['vy']) * 0.2
+        proche['vu'] = True
+    for visiteur in visiteurs:
+        visiteur['absence'] = 0 if visiteur['vu'] else visiteur['absence'] + 1
+        visiteur['repos'] = visiteur['repos'] + 1 if est_immobile(visiteur) else 0
+    visiteurs[:] = [v for v in visiteurs if v['absence'] <= IMAGES_AVANT_OUBLI]
+
+
+def est_immobile(visiteur):
+    return math.hypot(visiteur['vx'], visiteur['vy']) < VITESSE_IMMOBILE
+
+
+# ---------- Affluence : l'eau par défaut, la lave quand il y a du monde ----------
+
+def borner(valeur, bas=0.0, haut=1.0):
+    return max(bas, min(haut, valeur))
+
+
+def mesurer_l_affluence(foule_en_plus):
+    foule = len(visiteurs) + foule_en_plus
+    cible = borner((foule - 1) / (FOULE_POUR_LA_LAVE - 1))
+    etat['chaleur'] += (cible - etat['chaleur']) * INERTIE_DE_LA_CHALEUR
+
+
+def calculer_les_presences():
+    """L'eau s'efface avant que la lave n'apparaisse : on ne voit jamais les deux faunes à la fois."""
+    def seuil(bas, haut):
+        return borner((etat['chaleur'] - bas) / (haut - bas))
+    return 1 - seuil(0.35, 0.6), seuil(0.5, 0.75)
+
+
+# ---------- Jardin : une fleur éclot là où quelqu'un s'arrête, et se défait quand il repart ----------
+
+def faire_pousser(visiteur):
+    dose = etat['chaleur'] ** 2 * (3 - 2 * etat['chaleur'])
+    variation = 0.75 + random.random() * 0.5
+    teinte = [min((eau + (lave - eau) * dose) * variation, 1.2) for eau, lave in zip(PETALE_EAU, PETALE_LAVE)]
+    fleurs.append({'x': visiteur['x'], 'y': visiteur['y'], 'ouverture': 0.0, 'tenue': True, 'hote': visiteur,
+                   'angle': random.random() * 6.28, 'teinte': teinte,
+                   'rayon': RAYON_FLEUR_MIN + random.random() * (RAYON_FLEUR_MAX - RAYON_FLEUR_MIN)})
+
+
+def cultiver_le_jardin():
+    for visiteur in visiteurs:
+        deja_fleuri = any(fleur['tenue'] and fleur['hote'] is visiteur for fleur in fleurs)
+        if visiteur['repos'] > ATTENTE_AVANT_FLEUR and not deja_fleuri and len(fleurs) < PLACES_FLEURS:
+            faire_pousser(visiteur)
+    for fleur in fleurs:
+        if fleur['hote'] not in visiteurs or fleur['hote']['repos'] == 0:
+            fleur['tenue'] = False
+        fleur['ouverture'] = min(1.0, fleur['ouverture'] + 1 / 110) if fleur['tenue'] else fleur['ouverture'] - 1 / 70
+        fleur['angle'] += 0.002
+    fleurs[:] = [fleur for fleur in fleurs if fleur['ouverture'] > 0]
+
+
+# ---------- Faune : plusieurs espèces par monde ----------
+
+def peupler():
+    habitants.clear()
+    for monde, description in enumerate(MONDES):
+        for modele in description['faune']:
+            meneur = None
+            for _ in range(modele['nombre']):
+                cap = random.random() * 6.28
+                habitant = {
+                    'espece': ESPECES.index(modele['espece']), 'monde': monde, 'teinte': description['vivant'], 'meneur': meneur,
+                    'x': 40 + random.random() * (LARGEUR_SOL - 80), 'y': 30 + random.random() * (HAUTEUR_SOL - 60),
+                    'cap': cap, 'virage': 0.0, 'nage': random.random() * 6.28, 'eclat': 0.0,
+                    'caps': [cap] * MEMOIRE, 'instant': 0,
+                    'taille': modele['taille'] * (0.8 + random.random() * 0.4),
+                    'allure': modele['allure'] * (0.85 + random.random() * 0.3), 'battement': modele['battement']}
+                if modele.get('gregaire') and meneur is None:
+                    meneur = habitant
+                habitants.append(habitant)
+
+
+def ecart_vers(habitant, angle_vise):
+    return math.atan2(math.sin(angle_vise - habitant['cap']), math.cos(angle_vise - habitant['cap']))
+
+
+def reagir_aux_visiteurs(habitant):
+    """S'écarte de celui qui approche, tourne autour de celui qui s'arrête, éclate si on lui fonce dessus."""
+    consigne = 0.0
+    rayon_corps = max(9.0, habitant['taille'] * 0.04)
+    for visiteur in visiteurs:
+        dx, dy = habitant['x'] - visiteur['x'], habitant['y'] - visiteur['y']
+        distance = math.hypot(dx, dy)
+        immobile = est_immobile(visiteur)
+        if not immobile and distance < rayon_corps:
+            habitant['eclat'] = 1.0
+        if distance < DISTANCE_DE_CONFORT:
+            urgence = 1 - distance / DISTANCE_DE_CONFORT
+            consigne += ecart_vers(habitant, math.atan2(dy, dx)) * 0.02 * urgence * (0.5 if immobile else 1.0)
+        elif immobile and distance < 160:
+            consigne += ecart_vers(habitant, math.atan2(-dy, -dx) + 1.25) * 0.01
+    return consigne
+
+
+def rayon_de(habitant):
+    return habitant['taille'] / 4 * 0.42
+
+
+def eviter_les_autres(habitant):
+    """Chacun garde sa place : deux animaux du même monde ne se chevauchent pas."""
+    consigne = 0.0
+    for autre in habitants:
+        if autre is habitant or autre['monde'] != habitant['monde']:
+            continue
+        dx, dy = habitant['x'] - autre['x'], habitant['y'] - autre['y']
+        distance = math.hypot(dx, dy) + 0.001
+        espace = rayon_de(habitant) + rayon_de(autre)
+        if distance >= espace:
+            continue
+        urgence = 1 - distance / espace
+        consigne += ecart_vers(habitant, math.atan2(dy, dx)) * 0.03 * urgence
+        habitant['x'] += dx / distance * 0.25 * urgence
+        habitant['y'] += dy / distance * 0.25 * urgence
+    return consigne
+
+
+def suivre_le_groupe(habitant):
+    meneur = habitant['meneur']
+    if meneur is None:
+        return 0.0
+    dx, dy = meneur['x'] - habitant['x'], meneur['y'] - habitant['y']
+    rappel = ecart_vers(habitant, math.atan2(dy, dx)) * 0.012 if math.hypot(dx, dy) > 34 else 0.0
+    return rappel + ecart_vers(habitant, meneur['cap']) * 0.008
+
+
+def vivre(habitant, rang):
+    marge = min(45.0, 12 + habitant['taille'] * 0.07)
+    consigne = (math.sin(etat['temps'] * 0.006 + rang * 1.7) * 0.0015 + reagir_aux_visiteurs(habitant)
+                + suivre_le_groupe(habitant) + eviter_les_autres(habitant))
+    dehors = (habitant['x'] < marge or habitant['x'] > LARGEUR_SOL - marge
+              or habitant['y'] < marge or habitant['y'] > HAUTEUR_SOL - marge)
+    if dehors:
+        vers_le_centre = math.atan2(HAUTEUR_SOL / 2 - habitant['y'], LARGEUR_SOL / 2 - habitant['x'])
+        consigne += ecart_vers(habitant, vers_le_centre) * 0.02
+    # Les gros animaux tournent plus lentement
+    souplesse = 60 / (60 + habitant['taille'] * 0.3)
+    habitant['virage'] += (consigne * souplesse - habitant['virage']) * 0.06
+    habitant['cap'] += habitant['virage']
+    habitant['instant'] = (habitant['instant'] + 1) % MEMOIRE
+    habitant['caps'][habitant['instant']] = habitant['cap']
+    glisse = 0.75 + 0.25 * math.sin(habitant['nage'])
+    allure = habitant['allure'] * glisse * (1 + habitant['eclat'] * 0.6)
+    habitant['x'] += math.cos(habitant['cap']) * allure
+    habitant['y'] += math.sin(habitant['cap']) * allure
+    habitant['nage'] += habitant['battement'] * (1 + habitant['eclat'])
+    habitant['eclat'] *= 0.94
+
+
+def cap_il_y_a(habitant, images):
+    recul = min(round(images), MEMOIRE - 1)
+    return habitant['caps'][(habitant['instant'] - recul) % MEMOIRE]
+
+
+def mesurer_la_posture(habitant):
+    """Le corps suit le chemin de la tête : chaque partie garde le cap que la tête avait en y passant."""
+    longueur = habitant['taille'] / 4 * 0.9
+    traversee = longueur / habitant['allure']
+    tour_milieu = habitant['cap'] - cap_il_y_a(habitant, traversee / 2)
+    tour_queue = habitant['cap'] - cap_il_y_a(habitant, traversee)
+    return borner(tour_milieu * 2, -1, 1), borner((tour_queue - tour_milieu) * 2, -1, 1)
+
+
+# ---------- Ce que le shader lit ----------
+
+def ranger_les_donnees(presences):
+    DONNEES.fill(0)
+    for rang, habitant in enumerate(habitants[:PLACES_FAUNE]):
+        presence = presences[habitant['monde']]
+        avant, arriere = mesurer_la_posture(habitant)
+        # Le rayon du dessin vaut un huitième de la taille de la maquette, qui était en pixels d'un écran de 1280
+        DONNEES[LIGNE_PLACE, rang] = (habitant['x'], habitant['y'], habitant['taille'] / 8, habitant['cap'])
+        DONNEES[LIGNE_POSTURE, rang] = (habitant['nage'], min(habitant['eclat'], 1.0), avant, arriere)
+        DONNEES[LIGNE_TEINTE, rang] = (*[valeur * presence for valeur in habitant['teinte']], habitant['espece'])
+    for rang, fleur in enumerate(fleurs[:PLACES_FLEURS]):
+        DONNEES[LIGNE_FLEUR, rang] = (fleur['x'], fleur['y'], fleur['rayon'], fleur['angle'])
+        DONNEES[LIGNE_PETALES, rang] = (fleur['ouverture'], *fleur['teinte'])
+
+
+def onFrameStart(frame):
+    tableau = op('sc_etat')
+    etat['temps'] += 1
+    if not habitants:
+        peupler()
+    suivre_les_personnes()
+    mesurer_l_affluence(int(tableau.par.value2.eval()))
+    cultiver_le_jardin()
+    for rang, habitant in enumerate(habitants):
+        vivre(habitant, rang)
+    ranger_les_donnees(calculer_les_presences())
+    tableau.par.value0 = etat['chaleur']
+    tableau.par.value1 = len(visiteurs)
+    op('sc_donnees').cook(force=True)
+    return

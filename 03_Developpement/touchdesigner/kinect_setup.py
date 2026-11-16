@@ -20,6 +20,8 @@ ECART_MIN = globals().get('ECART_MIN', 0.04)
 LISSAGE = globals().get('LISSAGE', 5)
 MIROIR = globals().get('MIROIR', False)
 IMAGES_AVANT_ALLUMAGE = 120
+# Hauteur de la bande de 512 pixels de large gardée pour une projection en 16:9
+CADRE_H = 288
 # La Kinect met quelques secondes à livrer sa première image après l'allumage
 IMAGES_AVANT_DECOR = 600
 
@@ -159,9 +161,22 @@ def onFrameStart(frame):
     return
 ''')
 
-reseau.op('null1').inputConnectors[0].connect(masque)
+# 7. Cadre : l'image de la Kinect est plus haute que la projection (512×424 contre 16:9). On en garde la bande
+# centrale, pour qu'un pas ait la même longueur dans les deux sens une fois l'image étalée sur la projection
+cadre = creer_shader('kn_cadre', f'''out vec4 fragColor;
+void main()
+{{
+    vec2 uv = vec2(vUV.s, 0.5 + (vUV.t - 0.5) * {CADRE_H / 424});
+    fragColor = TDOutputSwizzle(vec4(vec3(texture(sTD2DInputs[0], uv).r), 1.0));
+}}
+''', (masque,))
+regler(cadre, 'outputresolution', 'custom')
+regler(cadre, 'resolutionw', 512)
+regler(cadre, 'resolutionh', CADRE_H)
 
-for i, noeud in enumerate((kinect, profondeur, decor, brut, lisse, masque)):
+reseau.op('null1').inputConnectors[0].connect(cadre)
+
+for i, noeud in enumerate((kinect, profondeur, decor, brut, lisse, masque, cadre)):
     noeud.nodeX, noeud.nodeY = -1600 + 200 * i, 300
 for i, noeud in enumerate((reveil, gardien, reseau.op('kn_brut_code'), reseau.op('kn_masque_code'))):
     noeud.nodeX, noeud.nodeY = -1600 + 200 * i, 500

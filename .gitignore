@@ -18,3 +18,6 @@ Thumbs.db
 03_Developpement/touchdesigner/pont/vues/
 03_Developpement/touchdesigner/reflet_mac.*.toe
 03_Developpement/touchdesigner/Plugins/Plugins.json
+
+# Les vidéos ne vont pas sur GitHub
+04_Documentation/captures/*.mp4

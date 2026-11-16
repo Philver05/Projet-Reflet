@@ -1,0 +1,170 @@
+"""Présence des personnes par la Kinect v2 (plugin FreenectTD, dossier Plugins/ à côté du projet).
+
+La Kinect mesure une distance par pixel, en infrarouge : elle ne voit pas la projection et garde les personnes immobiles.
+Le décor vide est mémorisé une fois. Est une personne tout ce qui est nettement plus près que ce décor.
+Le masque obtenu remplace l'entrée de null1, que lignes_setup.py lit.
+
+Personne ne doit être dans le champ pendant les 10 secondes qui suivent le lancement :
+
+exec(open(project.folder + '/kinect_setup.py', encoding='utf-8').read())
+
+Pour mémoriser le décor de nouveau (Kinect déplacée) : relancer le script.
+"""
+
+import td
+
+DISTANCE_MIN_MM = globals().get('DISTANCE_MIN_MM', 500)
+DISTANCE_MAX_MM = globals().get('DISTANCE_MAX_MM', 4500)
+# Écart avec le décor à partir duquel on compte une présence, en part de la plage de distance (0.04 = 16 cm)
+ECART_MIN = globals().get('ECART_MIN', 0.04)
+LISSAGE = globals().get('LISSAGE', 5)
+MIROIR = globals().get('MIROIR', False)
+IMAGES_AVANT_ALLUMAGE = 120
+# La Kinect met quelques secondes à livrer sa première image après l'allumage
+IMAGES_AVANT_DECOR = 600
+
+reseau = op('/project1')
+manquants = []
+
+
+def recreer(nom, type_op):
+    ancien = reseau.op(nom)
+    if ancien is not None:
+        ancien.destroy()
+    return reseau.create(type_op, nom)
+
+
+def regler(noeud, nom, valeur):
+    par = getattr(noeud.par, nom, None)
+    if par is None:
+        manquants.append(f'{noeud.name}.{nom}')
+        return
+    try:
+        par.val = valeur
+    except Exception:
+        manquants.append(f'{noeud.name}.{nom}={valeur}')
+
+
+def creer_shader(nom, texte, entrees):
+    code = reseau.op(nom + '_code') or reseau.create(textDAT, nom + '_code')
+    code.text = texte
+    noeud = recreer(nom, glslTOP)
+    regler(noeud, 'pixeldat', code.path)
+    regler(noeud, 'outputresolution', 'useinput')
+    regler(noeud, 'format', 'rgba8fixed')
+    for i, entree in enumerate(entrees):
+        noeud.inputConnectors[i].connect(entree)
+    return noeud
+
+
+def creer_execute(nom, texte):
+    noeud = recreer(nom, executeDAT)
+    noeud.text = texte
+    regler(noeud, 'framestart', True)
+    regler(noeud, 'active', True)
+    return noeud
+
+
+if not hasattr(td, 'FreenectTOP'):
+    raise RuntimeError('Plugin FreenectTOP absent : le dossier Plugins/ doit être à côté du projet au démarrage')
+if reseau.op('null1') is None:
+    raise RuntimeError('null1 introuvable : lancer mac_setup.py avant')
+
+# 1. La Kinect. Le plugin ne cherche l'appareil que s'il est éteint puis rallumé une fois le nœud en place
+kinect = reseau.op('kn_kinect') or reseau.create(td.FreenectTOP, 'kn_kinect')
+regler(kinect, 'Enabledepth', True)
+regler(kinect, 'Manualdepththresh', True)
+regler(kinect, 'Depththreshmin', DISTANCE_MIN_MM)
+regler(kinect, 'Depththreshmax', DISTANCE_MAX_MM)
+deja_en_marche = kinect.par.Active.eval() and reseau.op('kn_profondeur') is not None and reseau.op('kn_profondeur').width > 200
+if not deja_en_marche:
+    regler(kinect, 'Active', False)
+    run("op('/project1/kn_kinect').par.Active = True", delayFrames=IMAGES_AVANT_ALLUMAGE)
+
+# Le nœud ne lit l'appareil que lorsqu'il calcule : on le force à chaque image
+reveil = creer_execute('kn_reveil', '''def onFrameStart(frame):
+    op('kn_kinect').cook(force=True)
+    return
+''')
+
+# 2. La profondeur est la deuxième image du nœud. 0 = distance inconnue, 1 = DISTANCE_MAX_MM
+profondeur = recreer('kn_profondeur', renderselectTOP)
+regler(profondeur, 'top', kinect.name)
+regler(profondeur, 'colorbufindex', 1)
+
+# 3. Le décor vide : une image gardée en mémoire, figée après IMAGES_AVANT_DECOR
+decor = recreer('kn_decor', cacheTOP)
+decor.inputConnectors[0].connect(profondeur)
+regler(decor, 'cachesize', 1)
+regler(decor, 'active', True)
+run("decor = op('/project1/kn_decor'); decor.par.active = False; "
+    "part = float((decor.numpyArray()[..., 0] > 0.01).mean()); "
+    "print('Décor mémorisé, mesuré sur', round(part * 100), '% de l image.' if part > 0.2 else '% de l image : TROP PEU, relancer le script.')",
+    delayFrames=IMAGES_AVANT_DECOR)
+
+# 4. Présence : nettement plus près que le décor. Un décor inconnu compte comme très loin
+brut = creer_shader('kn_brut', f'''#define ECART_MIN {float(ECART_MIN)}
+#define MIROIR {1 if MIROIR else 0}
+out vec4 fragColor;
+void main()
+{{
+    vec2 uv = vUV.st;
+#if MIROIR
+    uv.x = 1.0 - uv.x;
+#endif
+    float distance_ici = texture(sTD2DInputs[0], uv).r;
+    float distance_decor = texture(sTD2DInputs[1], uv).r;
+    if (distance_decor < 0.01) distance_decor = 1.0;
+    bool mesure_valide = distance_ici > 0.03;
+    // Les bords de l'image de profondeur sont peu fiables
+    bool au_bord = uv.x < 0.03 || uv.x > 0.97 || uv.y < 0.04 || uv.y > 0.96;
+    float presence = (mesure_valide && !au_bord && distance_decor - distance_ici > ECART_MIN) ? 1.0 : 0.0;
+    fragColor = TDOutputSwizzle(vec4(vec3(presence), 1.0));
+}}
+''', (profondeur, decor))
+
+# 5. Nettoyage : les taches plus petites que le lissage disparaissent
+lisse = recreer('kn_lisse', blurTOP)
+lisse.inputConnectors[0].connect(brut)
+regler(lisse, 'size', LISSAGE)
+masque = creer_shader('kn_masque', '''out vec4 fragColor;
+void main()
+{
+    float presence = smoothstep(0.45, 0.65, texture(sTD2DInputs[0], vUV.st).r);
+    fragColor = TDOutputSwizzle(vec4(vec3(presence), 1.0));
+}
+''', (lisse,))
+
+# 6. Gardien : le flux du plugin peut se figer. Trois relevés identiques de suite (6 s) : on rallume la Kinect
+gardien = creer_execute('kn_gardien', '''ETAT = {'somme': None, 'pareil': 0, 'relances': 0, 'attente': 0}
+
+
+def onFrameStart(frame):
+    if absTime.frame % 120:
+        return
+    if ETAT['attente'] > 0:
+        ETAT['attente'] -= 1
+        return
+    kinect = op('kn_kinect')
+    somme = float(op('kn_profondeur').numpyArray()[..., 0].sum()) if kinect.width > 200 else -1.0
+    ETAT['pareil'] = ETAT['pareil'] + 1 if somme == ETAT['somme'] else 0
+    ETAT['somme'] = somme
+    if ETAT['pareil'] >= 3:
+        ETAT['pareil'] = 0
+        ETAT['relances'] += 1
+        ETAT['attente'] = 8
+        kinect.par.Active = False
+        run("op('/project1/kn_kinect').par.Active = True", delayFrames=240)
+        print('Gardien : Kinect figée ou muette, relance numéro', ETAT['relances'])
+    return
+''')
+
+reseau.op('null1').inputConnectors[0].connect(masque)
+
+for i, noeud in enumerate((kinect, profondeur, decor, brut, lisse, masque)):
+    noeud.nodeX, noeud.nodeY = -1600 + 200 * i, 300
+for i, noeud in enumerate((reveil, gardien, reseau.op('kn_brut_code'), reseau.op('kn_masque_code'))):
+    noeud.nodeX, noeud.nodeY = -1600 + 200 * i, 500
+
+print('Kinect : décor mémorisé dans 10 secondes. Personne dans le champ.')
+print('Paramètres introuvables :', manquants or 'aucun')

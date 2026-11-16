@@ -8,9 +8,10 @@ SIMULATION = globals().get('SIMULATION', False)
 COURANT = globals().get('COURANT', 1.3)
 GAIN_MASQUE = globals().get('GAIN_MASQUE', 2.0)
 FLOU_MASQUE = globals().get('FLOU_MASQUE', 3)
+MEANDRE = globals().get('MEANDRE', 0.02)
 TENUE = globals().get('TENUE', 0.95)
-ECLAT_DE_BASE = globals().get('ECLAT_DE_BASE', 0.03)
-TAILLE_GRAIN = globals().get('TAILLE_GRAIN', 0.0024)
+ECLAT_DE_BASE = globals().get('ECLAT_DE_BASE', 0.07)
+TAILLE_GRAIN = globals().get('TAILLE_GRAIN', 0.0013)
 
 LARGEUR, HAUTEUR = 1280, 720
 GRAINS_L, GRAINS_H = 320, 220
@@ -137,6 +138,7 @@ courant = shader('lg_courant', f'''#define SIMULATION {1 if SIMULATION else 0}
 #define COURANT {float(COURANT)}
 #define GAIN_MASQUE {float(GAIN_MASQUE)}
 #define HAUTEUR_COURANT 288.0
+#define MEANDRE {float(MEANDRE)}
 uniform vec4 uTemps;
 out vec4 fragColor;
 
@@ -164,7 +166,9 @@ vec2 obstacle(vec2 uv)
 float fonction_de_courant(vec2 uv)
 {{
     vec2 o = obstacle(uv);
-    return COURANT * HAUTEUR_COURANT * (uv.y * (1.0 - o.x) + o.y);
+    // Deux grandes ondulations lentes font serpenter les lignes. Elles s'effacent dans une personne
+    float meandre = sin(uv.x * 5.0 + uTemps.x * 0.05) * cos(uv.y * 4.0 - uTemps.x * 0.04) + 0.6 * sin(uv.x * 11.0 - uv.y * 7.0 + uTemps.x * 0.07);
+    return COURANT * HAUTEUR_COURANT * (uv.y * (1.0 - o.x) + o.y + MEANDRE * meandre * (1.0 - o.x));
 }}
 
 void main()
@@ -174,7 +178,6 @@ void main()
     float vers_le_haut = fonction_de_courant(uv + vec2(0.0, pas.y)) - fonction_de_courant(uv - vec2(0.0, pas.y));
     float vers_la_droite = fonction_de_courant(uv + vec2(pas.x, 0.0)) - fonction_de_courant(uv - vec2(pas.x, 0.0));
     vec2 vitesse = vec2(vers_le_haut, -vers_la_droite) / 4.0;
-    vitesse += 0.12 * vec2(sin(uv.y * 9.0 + uTemps.x * 0.2), cos(uv.x * 7.0 - uTemps.x * 0.15));
     fragColor = TDOutputSwizzle(vec4(vitesse, obstacle(uv).x, 1.0));
 }}
 ''', (masque,), (512, 288, 'rgba16float'))

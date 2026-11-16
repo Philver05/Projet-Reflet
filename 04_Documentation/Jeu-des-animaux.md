@@ -13,10 +13,12 @@ Il n'y a rien à expliquer au public. Une personne entre, voit quelques poissons
 | Étage | Dans l'eau | Dans la lave | Quand il est là |
 |---|---|---|---|
 | Les communs | 6 poissons | 6 papillons de braise | Toujours. Un commun attrapé est remplacé par un autre, qui entre par un bord. |
-| Le rare | 1 raie | 1 salamandre | Après 4 communs attrapés. |
-| La légende | 1 baleine | 1 phénix | Après le rare. Elle repart au bout d'une minute si personne ne l'attrape. |
+| Le rare | Raie, tortue, méduse ou requin | Salamandre, serpent de feu ou scarabée | Après 4 communs attrapés, ou de lui-même toutes les 45 à 80 secondes. Il reste 40 secondes, puis sort du sol. |
+| La légende | Baleine ou pieuvre | Phénix ou dragon | Après la prise du rare. Elle repart au bout d'une minute si personne ne l'attrape. |
 
-Au repos, le sol ne porte donc que six petits animaux. Les grands sont des événements.
+Au repos, le sol ne porte donc que six petits animaux. Les grands sont des événements : un seul à la fois, jamais deux fois la même espèce de suite. Les espèces sont tirées comme d'un sac, toutes passent avant qu'une seule ne revienne. La planche `captures/especes-des-deux-mondes-16-nov.jpg` les montre toutes.
+
+Un grand animal que personne n'attrape gagne le bord le plus proche et sort tout à fait de l'image. Le suivant sera d'une autre espèce.
 
 ## Ce qui rend la poursuite possible
 

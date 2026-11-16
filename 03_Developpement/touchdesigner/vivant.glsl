@@ -187,6 +187,120 @@ vec3 papillon(vec2 q)
     return habiller(q, max(max(haute, basse), tronc));
 }
 
+// Une forme ronde : 1 au centre, 0 au-delà du bord
+float galet(vec2 p, vec2 centre, vec2 rayons)
+{
+    return smoothstep(1.0, 0.8, length((p - centre) / rayons));
+}
+
+vec3 tortue(vec2 q)
+{
+    q = assouplir(q);
+    float ax = q.x, ay = abs(q.y);
+    float carapace = galet(vec2(ax, ay), vec2(-0.02, 0.0), vec2(0.5, 0.38));
+    float tete = galet(vec2(ax, ay), vec2(0.63, 0.0), vec2(0.17, 0.11));
+    // Les grandes palmes de devant rament ensemble, celles de derrière traînent
+    float rame = (0.08 + 0.2 * effort) * sin(nage);
+    float devant = membre(vec2(ax, ay), vec2(0.3, 0.26), vec2(0.12 - rame, 0.8), vec2(0.11, 0.035));
+    float derriere = membre(vec2(ax, ay), vec2(-0.36, 0.24), vec2(-0.66, 0.42 + 0.3 * rame), vec2(0.075, 0.035));
+    float queue = membre(vec2(ax, ay), vec2(-0.48, 0.0), vec2(-0.7, 0.0), vec2(0.04, 0.008));
+    return habiller(q, max(max(carapace, tete), max(max(devant, derriere), queue)));
+}
+
+vec3 meduse(vec2 q)
+{
+    q = assouplir(q);
+    // L'ombrelle se contracte pour avancer, puis se rouvre
+    float pouls = sin(nage);
+    float ombrelle = galet(q, vec2(0.48, 0.0), vec2(0.3 * (1.0 + 0.14 * pouls), 0.4 * (1.0 - (0.08 + 0.12 * effort) * pouls)));
+    float filaments = 0.0;
+    for (int k = -3; k <= 3; k++)
+    {
+        float rang = float(k);
+        float ecarte = rang * 0.1 * (1.0 + 0.6 * smoothstep(0.3, -0.9, q.x));
+        float onde = sin(nage * 0.7 - q.x * 6.0 + rang * 1.7) * 0.05 * smoothstep(0.3, -0.9, q.x);
+        float finesse = mix(0.008, 0.03, smoothstep(-0.95, 0.3, q.x));
+        filaments = max(filaments, smoothstep(finesse, finesse * 0.3, abs(q.y - ecarte - onde)) * step(q.x, 0.35) * step(-0.95 + 0.06 * abs(rang), q.x));
+    }
+    return habiller(q, max(ombrelle, filaments * 0.8));
+}
+
+vec3 requin(vec2 q)
+{
+    q = assouplir(q);
+    q.y -= sin(nage - q.x * 3.5) * (0.03 + 0.08 * effort) * smoothstep(0.3, -1.0, q.x);
+    float ax = q.x, ay = abs(q.y);
+    float large = 0.17 * sqrt(clamp((0.96 - ax) / 0.45, 0.0, 1.0)) * (0.1 + 0.9 * pow(smoothstep(-0.85, 0.2, ax), 1.2));
+    float tronc = smoothstep(large, large - 0.03, ay) * step(-0.82, ax);
+    float ailerons = membre(vec2(ax, ay), vec2(0.26, 0.1), vec2(-0.06, 0.44), vec2(0.09, 0.015));
+    float ventrales = membre(vec2(ax, ay), vec2(-0.34, 0.05), vec2(-0.5, 0.17), vec2(0.04, 0.008));
+    float queue = membre(vec2(ax, ay), vec2(-0.76, 0.0), vec2(-0.98, 0.27), vec2(0.05, 0.012));
+    return habiller(q, max(max(tronc, ailerons), max(ventrales, queue)));
+}
+
+vec3 pieuvre(vec2 q)
+{
+    q = assouplir(q);
+    float ax = q.x, ay = abs(q.y);
+    // Elle nage le manteau en avant, en se contractant, les bras en traîne
+    float pouls = sin(nage);
+    float manteau = galet(vec2(ax, ay), vec2(0.52, 0.0), vec2(0.36 * (1.0 + 0.08 * pouls), 0.25 * (1.0 - 0.1 * pouls)));
+    float tete = galet(vec2(ax, ay), vec2(0.13, 0.0), vec2(0.2, 0.19));
+    float bras = 0.0;
+    for (int k = 0; k < 4; k++)
+    {
+        float rang = float(k);
+        float onde = sin(nage - ax * 5.0 + rang * 1.3) * (0.04 + 0.05 * effort) * smoothstep(0.0, -0.9, ax);
+        float ouverture = (0.04 + 0.16 * rang) * (1.0 - 0.35 * pouls);
+        bras = max(bras, membre(vec2(ax, ay - onde), vec2(0.0, 0.04 + 0.04 * rang), vec2(-0.93 + 0.08 * rang, 0.06 + ouverture), vec2(0.06, 0.01)));
+    }
+    return habiller(q, max(max(manteau, tete), bras));
+}
+
+vec3 scarabee(vec2 q)
+{
+    q = assouplir(q);
+    float ax = q.x, ay = abs(q.y);
+    float cote = sign(q.y);
+    float ventre = galet(vec2(ax, ay), vec2(-0.14, 0.0), vec2(0.5, 0.33));
+    float thorax = galet(vec2(ax, ay), vec2(0.42, 0.0), vec2(0.22, 0.26));
+    float tete = galet(vec2(ax, ay), vec2(0.7, 0.0), vec2(0.12, 0.13));
+    float corne = max(membre(vec2(ax, ay), vec2(0.78, 0.0), vec2(0.98, 0.0), vec2(0.04, 0.012)), membre(vec2(ax, ay), vec2(0.78, 0.06), vec2(0.92, 0.16), vec2(0.03, 0.01)));
+    float pattes = 0.0;
+    for (int k = 0; k < 3; k++)
+    {
+        float attache = 0.38 - 0.34 * float(k);
+        // Les pattes avancent par trois, en alternance, comme chez un insecte qui court
+        float pas = 0.1 * sin(nage * 2.0 + float(k) * 3.1416) * cote;
+        vec2 genou = vec2(attache + 0.06 - 0.1 * float(k), 0.52);
+        vec2 pied = vec2(attache + pas - 0.08 * float(k), 0.82);
+        pattes = max(pattes, membre(vec2(ax, ay), vec2(attache, 0.22), genou, vec2(0.035, 0.028)));
+        pattes = max(pattes, membre(vec2(ax, ay), genou, pied, vec2(0.028, 0.012)));
+    }
+    // Le trait qui sépare les deux élytres
+    float elytres = 1.0 - 0.6 * smoothstep(0.02, 0.0, ay) * step(ax, 0.2) * step(-0.6, ax);
+    return habiller(q, max(max(ventre, thorax), max(max(tete, corne), pattes)) * elytres);
+}
+
+vec3 dragon(vec2 q)
+{
+    q = assouplir(q);
+    q.y -= sin(nage - q.x * 5.0) * (0.06 + 0.08 * effort) * smoothstep(0.7, -0.2, q.x);
+    float ax = q.x, ay = abs(q.y);
+    float large = 0.085 * pow(smoothstep(-0.98, -0.2, ax), 0.7) * (1.0 + 0.5 * smoothstep(0.35, 0.05, abs(ax - 0.2))) + 0.008;
+    float tronc = smoothstep(large, large - 0.03, ay) * step(ax, 0.72) * step(-0.98, ax);
+    float tete = smoothstep(1.0, 0.75, length(vec2((ax - 0.78) / 0.18, ay / (0.13 - 0.08 * smoothstep(0.78, 0.95, ax)))));
+    float cornes = membre(vec2(ax, ay), vec2(0.7, 0.07), vec2(0.56, 0.2), vec2(0.03, 0.006));
+    // Les ailes s'ouvrent en planant et se replient quand il force
+    float battement = 1.0 - (0.1 + 0.45 * effort) * (0.5 + 0.5 * sin(nage));
+    float pointe = ax + 0.55 * ay;
+    float envergure = 0.85 * battement * pow(clamp(1.0 - abs(pointe - 0.3) / 0.26, 0.0, 1.0), 1.1);
+    float doigts = 0.9 + 0.1 * cos(ay * 22.0);
+    float ailes = smoothstep(envergure * doigts, envergure * doigts - 0.04, ay);
+    float dard = membre(vec2(ax, ay), vec2(-0.9, 0.0), vec2(-0.99, 0.07), vec2(0.03, 0.006));
+    return habiller(q, max(max(tronc, tete), max(max(ailes, cornes), dard)));
+}
+
 vec3 dessiner_l_animal(int espece, vec2 q)
 {
     if (espece == 0) return baleine(q);
@@ -195,6 +309,12 @@ vec3 dessiner_l_animal(int espece, vec2 q)
     if (espece == 3) return salamandre(q);
     if (espece == 4) return phenix(q);
     if (espece == 5) return serpent(q);
+    if (espece == 7) return tortue(q);
+    if (espece == 8) return meduse(q);
+    if (espece == 9) return requin(q);
+    if (espece == 10) return pieuvre(q);
+    if (espece == 11) return scarabee(q);
+    if (espece == 12) return dragon(q);
     return papillon(q);
 }
 

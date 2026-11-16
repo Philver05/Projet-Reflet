@@ -45,21 +45,34 @@ MEMOIRE = 300
 DISTANCE_DE_FUITE = 115.0
 # Part de la taille dessinée qu'un animal garde libre autour de lui
 PLACE_GARDEE = 0.8
-ESPECES = ('baleine', 'raie', 'poisson', 'salamandre', 'phenix', 'serpent', 'papillon')
-# Trois étages par monde : les communs, le rare, la légende. `fuite` est la vitesse que la peur ajoute, en unités de
-# sol par image. Un marcheur fait environ 1,9 : tous le distancent d'abord, puis s'essoufflent. C'est le souffle
-# (IMAGES_DE_SOUFFLE) qui règle la durée de la poursuite, plus longue pour le rare et la légende
+ESPECES = ('baleine', 'raie', 'poisson', 'salamandre', 'phenix', 'serpent', 'papillon',
+           'tortue', 'meduse', 'requin', 'pieuvre', 'scarabee', 'dragon')
+# Trois étages par monde : les communs, le rare, la légende. Le rare et la légende sont tirés au sort parmi plusieurs
+# espèces, jamais deux fois la même de suite : chaque grand animal qui entre est une surprise.
+# `fuite` est la vitesse que la peur ajoute, en unités de sol par image. Un marcheur fait environ 1,9 : tous le
+# distancent d'abord, puis s'essoufflent. C'est le souffle (IMAGES_DE_SOUFFLE) qui règle la durée de la poursuite
 COMMUN, RARE, LEGENDE = 0, 1, 2
 MONDES = (
     {'vivant': (0.5, 1.1, 1.6), 'etages': (
-        {'espece': 'poisson', 'nombre': 6, 'taille': 56, 'allure': 0.85, 'battement': 0.22, 'fuite': 2.8, 'gregaire': True},
-        {'espece': 'raie', 'nombre': 1, 'taille': 250, 'allure': 0.5, 'battement': 0.035, 'fuite': 2.6},
-        {'espece': 'baleine', 'nombre': 1, 'taille': 500, 'allure': 0.42, 'battement': 0.022, 'fuite': 2.4})},
+        ({'espece': 'poisson', 'nombre': 6, 'taille': 56, 'allure': 0.85, 'battement': 0.22, 'fuite': 2.8, 'gregaire': True},),
+        ({'espece': 'raie', 'taille': 250, 'allure': 0.5, 'battement': 0.035, 'fuite': 2.6},
+         {'espece': 'tortue', 'taille': 240, 'allure': 0.45, 'battement': 0.05, 'fuite': 2.4},
+         {'espece': 'meduse', 'taille': 210, 'allure': 0.35, 'battement': 0.06, 'fuite': 2.2},
+         {'espece': 'requin', 'taille': 310, 'allure': 0.7, 'battement': 0.09, 'fuite': 2.8}),
+        ({'espece': 'baleine', 'taille': 500, 'allure': 0.42, 'battement': 0.022, 'fuite': 2.4},
+         {'espece': 'pieuvre', 'taille': 440, 'allure': 0.45, 'battement': 0.05, 'fuite': 2.4}))},
     {'vivant': (1.3, 0.55, 0.1), 'etages': (
-        {'espece': 'papillon', 'nombre': 6, 'taille': 74, 'allure': 0.75, 'battement': 0.3, 'fuite': 2.8, 'gregaire': True},
-        {'espece': 'salamandre', 'nombre': 1, 'taille': 320, 'allure': 0.5, 'battement': 0.06, 'fuite': 2.6},
-        {'espece': 'phenix', 'nombre': 1, 'taille': 480, 'allure': 0.6, 'battement': 0.04, 'fuite': 2.4})},
+        ({'espece': 'papillon', 'nombre': 6, 'taille': 74, 'allure': 0.75, 'battement': 0.3, 'fuite': 2.8, 'gregaire': True},),
+        ({'espece': 'salamandre', 'taille': 320, 'allure': 0.5, 'battement': 0.06, 'fuite': 2.6},
+         {'espece': 'serpent', 'taille': 380, 'allure': 0.55, 'battement': 0.06, 'fuite': 2.6},
+         {'espece': 'scarabee', 'taille': 240, 'allure': 0.55, 'battement': 0.12, 'fuite': 2.4}),
+        ({'espece': 'phenix', 'taille': 480, 'allure': 0.6, 'battement': 0.04, 'fuite': 2.4},
+         {'espece': 'dragon', 'taille': 540, 'allure': 0.6, 'battement': 0.07, 'fuite': 2.4}))},
 )
+# Un grand animal ne reste pas : passé ce temps, il sort du sol et un autre viendra plus tard
+DUREE_DU_RARE = 60 * 40
+# Même si personne ne joue, un grand animal traverse le sol de temps en temps
+ATTENTE_DU_PASSAGE = (60 * 45, 60 * 80)
 PRISES_POUR_LE_RARE = 4
 # Après la légende, le sol se repose : pendant ce temps les prises ne comptent pas. La rareté se mérite
 TREVE_APRES_LA_LEGENDE = 60 * 45
@@ -82,7 +95,8 @@ fleurs = []
 habitants = []
 # Les ondes de lumière qui s'élargissent sur le sol à chaque prise
 ondes = []
-etat = {'chaleur': 0.0, 'temps': 0, 'etage': COMMUN, 'prises': 0, 'legende_restante': 0, 'treve': 0, 'presences': (1.0, 0.0)}
+etat = {'chaleur': 0.0, 'temps': 0, 'etage': COMMUN, 'prises': 0, 'legende_restante': 0, 'rare_restant': 0, 'treve': 0,
+        'avant_passage': 60 * 30, 'derniers': {}, 'presences': (1.0, 0.0)}
 
 
 # ---------- Suivi des personnes ----------
@@ -215,9 +229,17 @@ def cultiver_le_jardin():
 
 # ---------- Faune : peu d'animaux, qui entrent par les bords ----------
 
+def tirer_une_espece(monde, etage):
+    """Tire une espèce de cet étage comme on tire d'un sac : toutes passent avant qu'une seule ne revienne."""
+    sac = etat['derniers'].setdefault((monde, etage), [])
+    if not sac:
+        sac.extend(random.sample(MONDES[monde]['etages'][etage], len(MONDES[monde]['etages'][etage])))
+    return sac.pop()
+
+
 def faire_entrer(monde, etage, meneur=None):
     """Fait entrer un animal par un bord du sol, tourné vers l'intérieur. Il apparaît peu à peu."""
-    modele = MONDES[monde]['etages'][etage]
+    modele = tirer_une_espece(monde, etage)
     taille = modele['taille'] * (0.9 + random.random() * 0.2)
     rayon = taille / 8
     entrees = ((-rayon, random.random() * HAUTEUR_SOL, 0.0), (LARGEUR_SOL + rayon, random.random() * HAUTEUR_SOL, math.pi),
@@ -229,7 +251,7 @@ def faire_entrer(monde, etage, meneur=None):
         'x': x, 'y': y, 'cap': cap, 'virage': 0.0, 'nage': random.random() * 6.28, 'eclat': 0.0, 'elan': 0.0, 'effort': 0.8, 'vitesse': 0.0,
         'humeur': [random.random() * 6.28 for _ in range(4)], 'caps': [cap] * MEMOIRE, 'instant': 0,
         'taille': taille, 'allure': modele['allure'] * (0.85 + random.random() * 0.3), 'battement': modele['battement'],
-        'fuite': modele['fuite'], 'souffle': 1.0, 'vie': 0.0, 'pris': False, 'part': False, 'entree': 240}
+        'fuite': modele['fuite'], 'souffle': 1.0, 'vie': 0.0, 'pris': False, 'part': False, 'entree': 200}
     habitants.append(habitant)
     return habitant
 
@@ -243,7 +265,7 @@ def completer_les_communs():
             membre['meneur'] = meneur
         if meneur is not None:
             meneur['meneur'] = None
-        for _ in range(description['etages'][COMMUN]['nombre'] - len(banc)):
+        for _ in range(description['etages'][COMMUN][0]['nombre'] - len(banc)):
             nouveau = faire_entrer(monde, COMMUN, meneur)
             meneur = meneur or nouveau
 
@@ -270,8 +292,7 @@ def attraper(habitant):
     if habitant['etage'] == COMMUN:
         etat['prises'] += 1 if etat['treve'] == 0 else 0
         if etat['etage'] == COMMUN and etat['prises'] >= PRISES_POUR_LE_RARE:
-            etat['etage'] = RARE
-            faire_entrer_l_etage(RARE)
+            appeler_le_rare()
     elif habitant['etage'] == RARE:
         etat['etage'] = LEGENDE
         etat['legende_restante'] = DUREE_DE_LA_LEGENDE
@@ -284,11 +305,29 @@ def attraper(habitant):
         etat['treve'] = TREVE_APRES_LA_LEGENDE
 
 
+def appeler_le_rare():
+    etat['etage'], etat['rare_restant'] = RARE, DUREE_DU_RARE
+    faire_entrer_l_etage(RARE)
+
+
 def recommencer_le_jeu():
     etat['etage'], etat['prises'], etat['legende_restante'] = COMMUN, 0, 0
+    etat['avant_passage'] = random.randrange(*ATTENTE_DU_PASSAGE)
     for habitant in habitants:
         if habitant['etage'] != COMMUN and not habitant['pris']:
             habitant['part'] = True
+
+
+def est_sorti(habitant):
+    rayon = habitant['taille'] / 8
+    return (habitant['x'] < -rayon or habitant['x'] > LARGEUR_SOL + rayon
+            or habitant['y'] < -rayon or habitant['y'] > HAUTEUR_SOL + rayon)
+
+
+def cap_vers_la_sortie(habitant):
+    """Le cap qui mène au bord le plus proche."""
+    sorties = ((habitant['x'], math.pi), (LARGEUR_SOL - habitant['x'], 0.0), (habitant['y'], -math.pi / 2), (HAUTEUR_SOL - habitant['y'], math.pi / 2))
+    return min(sorties)[1]
 
 
 def mener_le_jeu():
@@ -298,10 +337,20 @@ def mener_le_jeu():
         onde['force'] *= 0.985
     ondes[:] = [onde for onde in ondes if onde['rayon'] < 420]
     for habitant in habitants:
-        s_efface = habitant['pris'] or habitant['part']
-        habitant['vie'] = borner(habitant['vie'] + (-0.02 if s_efface else 0.012))
+        habitant['vie'] = borner(habitant['vie'] + (-0.02 if habitant['pris'] else 0.012))
         habitant['entree'] = max(0, habitant['entree'] - 1)
-    habitants[:] = [h for h in habitants if h['vie'] > 0 or not (h['pris'] or h['part'])]
+    # Un animal attrapé disparaît en poussière. Un animal qui repart n'est retiré qu'une fois tout à fait sorti du sol
+    habitants[:] = [h for h in habitants if not ((h['pris'] and h['vie'] <= 0) or (h['part'] and est_sorti(h)))]
+    if etat['etage'] == COMMUN and etat['treve'] == 0:
+        etat['avant_passage'] -= 1
+        if etat['avant_passage'] <= 0:
+            appeler_le_rare()
+    if etat['etage'] == RARE:
+        etat['rare_restant'] -= 1
+        if etat['rare_restant'] <= 0:
+            # Le rare repart sans avoir été attrapé : il faudra deux prises de plus pour en revoir un
+            recommencer_le_jeu()
+            etat['prises'] = PRISES_POUR_LE_RARE - 2
     etat['treve'] = max(0, etat['treve'] - 1)
     if etat['etage'] == LEGENDE:
         etat['legende_restante'] -= 1
@@ -319,8 +368,11 @@ def reagir_aux_visiteurs(habitant):
     consigne = 0.0
     if habitant['pris'] or not est_visible(habitant):
         return consigne
-    # Tant qu'il n'est pas tout à fait entré, il fuit mais on ne peut pas encore l'attraper
-    prenable = habitant['entree'] == 0 and habitant['vie'] > 0.9
+    # Tant qu'il n'est pas tout à fait entré, il avance sans voir personne et on ne peut pas l'attraper :
+    # s'il fuyait déjà, il resterait collé au bord par lequel il arrive
+    if habitant['entree'] > 0 or habitant['vie'] < 0.9:
+        return consigne
+    prenable = True
     # On touche un animal en entrant dans le cœur de son corps, à peu près la moitié de ce qu'on en voit
     rayon_de_prise = max(10.0, habitant['taille'] / 8 * 0.3)
     for visiteur in visiteurs:
@@ -405,8 +457,9 @@ def vivre(habitant, rang):
     # (Les laisser sortir par un bord pour rentrer par l'autre les rendait presque impossibles à attraper.)
     reste_sur_le_sol = habitant['entree'] == 0
     if habitant['part']:
-        # Un animal qui repart file droit devant lui, hors du sol
-        consigne = 0.0
+        # Un animal qui repart gagne le bord le plus proche et sort tout à fait du sol, sans se presser
+        consigne = ecart_vers(habitant, cap_vers_la_sortie(habitant)) * 0.04
+        habitant['elan'] = max(habitant['elan'], 0.25)
     elif en_fuite and reste_sur_le_sol:
         consigne += longer_les_bords(habitant)
     elif dehors and not en_fuite:

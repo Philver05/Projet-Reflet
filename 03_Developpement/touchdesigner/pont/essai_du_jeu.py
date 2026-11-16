@@ -13,7 +13,7 @@ def noter_la_prise(habitant):
 
 m.attraper = noter_la_prise
 m.habitants.clear(); m.fleurs.clear(); m.ondes.clear()
-m.etat.update(etage=m.COMMUN, prises=0, legende_restante=0, treve=0, chaleur=0.0, presences=(1.0, 0.0))
+m.etat.update(etage=m.COMMUN, prises=0, legende_restante=0, rare_restant=0, treve=0, avant_passage=1800, chaleur=0.0, presences=(1.0, 0.0))
 m.chasseur.update(x=160.0, y=90.0)
 depart = m.etat['temps']
 legendes_parties, etage_avant = 0, m.COMMUN
@@ -30,7 +30,8 @@ for image in range(MINUTES * 3600):
     etage_avant = m.etat['etage']
 m.attraper = vraie_prise
 m.visiteurs.clear()
-legendes = [round((quand - depart) / 60) for quand, qui in journal if qui in ('baleine', 'phenix')]
-rares = [round((quand - depart) / 60) for quand, qui in journal if qui in ('raie', 'salamandre')]
+legendes = [round((quand - depart) / 60) for quand, qui in journal if qui in ('baleine', 'pieuvre')]
+rares = [round((quand - depart) / 60) for quand, qui in journal if qui in ('raie', 'tortue', 'meduse', 'requin')]
 communs = [round((quand - depart) / 60) for quand, qui in journal if qui in ('poisson', 'papillon')]
+print('grands animaux attrapés, dans l ordre :', [qui for _, qui in journal if qui not in ('poisson', 'papillon')])
 print('premier commun à', communs[:1], 's | rares attrapés à', rares, 's | légendes attrapées à', legendes, 's | communs attrapés :', len(communs))

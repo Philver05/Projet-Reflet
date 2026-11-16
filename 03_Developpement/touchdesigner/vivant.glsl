@@ -8,6 +8,7 @@ out vec4 fragColor;
 
 const int PLACES_FAUNE = 34;
 const int PLACES_FLEURS = 12;
+const int PLACES_VISITEURS = 16;
 const vec2 SOL = vec2(320.0, 180.0);
 
 // Réglages de l'animal en cours de dessin
@@ -263,6 +264,20 @@ void main()
         vec4 dessin = fleur(placer(ecart, place.w, place.z), petales.x, petales.gba);
         lumiere = lumiere * (1.0 - dessin.a) + dessin.rgb;
         opacite = max(opacite, dessin.a);
+    }
+
+    // Le repère de chaque personne : un point de lumière et une onde qui s'en écarte, ajoutés sans rien cacher
+    vec3 eclat_du_repere = mix(vec3(0.6, 0.95, 1.0), vec3(1.0, 0.8, 0.3), smoothstep(0.0, 1.0, uTemps.y));
+    for (int i = 0; i < PLACES_VISITEURS; i++)
+    {
+        vec4 visiteur = texelFetch(sTD2DInputs[0], ivec2(i, 6), 0);
+        float distance_au_repere = length(sol - visiteur.xy);
+        if (visiteur.z < 0.5 || distance_au_repere > 26.0) continue;
+        float coeur = exp(-distance_au_repere * distance_au_repere / 6.0);
+        float anneau = smoothstep(1.6, 0.0, abs(distance_au_repere - 6.5));
+        float age = fract(uTemps.x * 0.5 + float(i) * 0.37);
+        float onde = smoothstep(1.8, 0.0, abs(distance_au_repere - (6.5 + 18.0 * age))) * (1.0 - age);
+        lumiere += eclat_du_repere * (0.9 * coeur + 0.45 * anneau + 0.3 * onde);
     }
 
     fragColor = TDOutputSwizzle(vec4(lumiere, opacite));

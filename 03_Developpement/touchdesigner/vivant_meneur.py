@@ -27,8 +27,8 @@ INERTIE_DE_LA_CHALEUR = 0.004
 
 # Fleurs
 PLACES_FLEURS = 12
-# La personne se tient sur sa fleur et la cache en partie : les pétales doivent dépasser largement son corps
-RAYON_FLEUR_MIN, RAYON_FLEUR_MAX = 58.0, 76.0
+# La fleur entoure le repère de lumière de la personne, que plus rien ne cache
+RAYON_FLEUR_MIN, RAYON_FLEUR_MAX = 34.0, 48.0
 ATTENTE_AVANT_FLEUR = 45
 PETALE_EAU, PETALE_LAVE = (1.0, 0.25, 0.55), (1.0, 0.75, 0.2)
 
@@ -53,8 +53,9 @@ MONDES = (
 )
 
 # Une ligne par sorte de donnée, une colonne par animal ou par fleur
-LIGNE_PLACE, LIGNE_POSTURE, LIGNE_TEINTE, LIGNE_FLEUR, LIGNE_PETALES, LIGNE_EFFORT = 0, 1, 2, 3, 4, 5
-DONNEES = np.zeros((6, 64, 4), dtype=np.float32)
+LIGNE_PLACE, LIGNE_POSTURE, LIGNE_TEINTE, LIGNE_FLEUR, LIGNE_PETALES, LIGNE_EFFORT, LIGNE_VISITEUR = 0, 1, 2, 3, 4, 5, 6
+PLACES_VISITEURS = 16
+DONNEES = np.zeros((7, 64, 4), dtype=np.float32)
 
 visiteurs = []
 fleurs = []
@@ -324,6 +325,9 @@ def ranger_les_donnees(presences):
         DONNEES[LIGNE_POSTURE, rang] = (habitant['nage'], min(habitant['eclat'], 1.0), avant, arriere)
         DONNEES[LIGNE_TEINTE, rang] = (*[valeur * presence for valeur in habitant['teinte']], habitant['espece'])
         DONNEES[LIGNE_EFFORT, rang] = (habitant['effort'], 0, 0, 0)
+    for rang, visiteur in enumerate(visiteurs[:PLACES_VISITEURS]):
+        # Le troisième nombre vaut 1 quand la place est occupée
+        DONNEES[LIGNE_VISITEUR, rang] = (visiteur['x'], visiteur['y'], 1, visiteur['repos'])
     for rang, fleur in enumerate(fleurs[:PLACES_FLEURS]):
         DONNEES[LIGNE_FLEUR, rang] = (fleur['x'], fleur['y'], fleur['rayon'], fleur['angle'])
         DONNEES[LIGNE_PETALES, rang] = (fleur['ouverture'], *fleur['teinte'])

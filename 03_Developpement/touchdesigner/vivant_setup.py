@@ -13,9 +13,11 @@ Pour faire courir un visiteur fictif après les animaux : op('/project1/sc_etat'
 LARGEUR, HAUTEUR = 1280, 720
 # Taille de l'image où le meneur cherche les personnes : assez petite pour être lue à chaque image
 SUIVI_L, SUIVI_H = 96, 80
+# Rayon, en unités de sol, du galet que les lignes contournent à la place de chaque personne
+RAYON_DU_GALET = 7.0
 
 reseau = op('/project1')
-attendus = ('null1', 'lg_traine', 'lg_halo', 'lg_finale')
+attendus = ('null1', 'lg_masque_reduit', 'lg_traine', 'lg_halo', 'lg_finale')
 if any(reseau.op(nom) is None for nom in attendus):
     raise RuntimeError('Lancer mac_setup.py et lignes_setup.py avant')
 
@@ -58,7 +60,7 @@ for rang, nom in enumerate(('chaleur', 'personnes', 'foule_en_plus', 'chasseur_f
 # 3. Les données des animaux et des fleurs, passées au shader dans une petite image
 donnees = recreer('sc_donnees', scriptTOP)
 donnees.par.outputresolution = 'custom'
-donnees.par.resolutionw, donnees.par.resolutionh = 64, 6
+donnees.par.resolutionw, donnees.par.resolutionh = 64, 7
 donnees.par.format = 'rgba32float'
 donnees.par.callbacks.eval().text = '''def onCook(scriptOp):
     scriptOp.copyNumpyArray(op('sc_meneur').module.DONNEES)
@@ -75,9 +77,10 @@ meneur.par.active = True
 code_vivant = reseau.op('sc_vivant_code') or reseau.create(textDAT, 'sc_vivant_code')
 lier_au_fichier(code_vivant, 'vivant.glsl')
 vivant = creer_shader('sc_vivant', code_vivant, (donnees,))
-# Le temps fait scintiller les points des fleurs
+# Le temps fait scintiller les points des fleurs. uTemps.y porte la chaleur, pour la couleur des repères
 vivant.par.vec0name = 'uTemps'
 vivant.par.vec0valuex.expr = 'absTime.seconds % 3600'
+vivant.par.vec0valuey.expr = "op('/project1/sc_etat').par.value0.eval()"
 code_scene = reseau.op('sc_scene_code') or reseau.create(textDAT, 'sc_scene_code')
 code_scene.text = '''out vec4 fragColor;
 void main()
@@ -89,11 +92,32 @@ void main()
 '''
 scene = creer_shader('sc_scene', code_scene, (reseau.op('lg_traine'), vivant))
 
-# 6. La finition des lignes (halo, courbe de tons) s'applique maintenant à toute la scène
+# 6. Ce que les lignes contournent : un petit galet rond à la place de chaque personne, et non sa silhouette.
+# La silhouette vue du dessus (tête, épaules, bras) faisait une grande tache noire qui cachait la fleur et les animaux
+code_points = reseau.op('sv_points_code') or reseau.create(textDAT, 'sv_points_code')
+code_points.text = f'''out vec4 fragColor;
+void main()
+{{
+    vec2 sol = vUV.st * vec2(320.0, 180.0);
+    float presence = 0.0;
+    for (int i = 0; i < 16; i++)
+    {{
+        vec4 visiteur = texelFetch(sTD2DInputs[0], ivec2(i, 6), 0);
+        vec2 ecart = sol - visiteur.xy;
+        presence += visiteur.z * exp(-dot(ecart, ecart) / {2 * RAYON_DU_GALET ** 2});
+    }}
+    fragColor = TDOutputSwizzle(vec4(vec3(min(presence, 1.0)), 1.0));
+}}
+'''
+points = creer_shader('sv_points', code_points, (donnees,))
+points.par.resolutionw, points.par.resolutionh = 160, 90
+reseau.op('lg_masque_reduit').inputConnectors[0].connect(points)
+
+# 7. La finition des lignes (halo, courbe de tons) s'applique maintenant à toute la scène
 reseau.op('lg_halo').inputConnectors[0].connect(scene)
 reseau.op('lg_finale').inputConnectors[0].connect(scene)
 
-for rang, noeud in enumerate((petit, tableau, donnees, meneur, code_vivant, vivant, code_scene, scene)):
+for rang, noeud in enumerate((petit, tableau, donnees, meneur, code_vivant, vivant, code_scene, scene, code_points, points)):
     noeud.nodeX, noeud.nodeY = -1600 + 200 * rang, -300
 
 for noeud in (vivant, scene):

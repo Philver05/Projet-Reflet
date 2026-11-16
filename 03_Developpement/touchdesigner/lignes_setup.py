@@ -236,13 +236,16 @@ void main()
     float dose = smoothstep(0.0, 1.0, uTemps.y);
     vec3 calme = mix(vec3(0.05, 0.3, 1.0), vec3(1.0, 0.16, 0.02), dose);
     vec3 vif = mix(vec3(0.6, 0.95, 1.0), vec3(1.0, 0.8, 0.3), dose);
-    float eveil = texelFetch(sTD2DInputs[0], ivec2(gl_FragCoord.xy), 0).z;
+    vec4 grain = texelFetch(sTD2DInputs[0], ivec2(gl_FragCoord.xy), 0);
+    float eveil = grain.z;
+    // Un grain pris sous une personne n'avance plus et laisserait un point fixe : il s'éteint tant qu'il y reste
+    float libre = 1.0 - smoothstep(0.55, 0.85, texture(sTD2DInputs[1], grain.xy).z);
     float tirage = hasard(vec3(gl_FragCoord.xy, 3.0));
     float eclat = pow(tirage, 5.0);
     vec3 couleur = mix(calme, vif, eveil);
-    fragColor = TDOutputSwizzle(vec4(couleur * (ECLAT_DE_BASE * (0.3 + eclat * 2.0) + eveil * 0.01 * (0.4 + tirage)), 1.0));
+    fragColor = TDOutputSwizzle(vec4(couleur * libre * (ECLAT_DE_BASE * (0.3 + eclat * 2.0) + eveil * 0.01 * (0.4 + tirage)), 1.0));
 }}
-''', (grains,), (GRAINS_L, GRAINS_H, 'rgba16float'))
+''', (grains, courant), (GRAINS_L, GRAINS_H, 'rgba16float'))
 
 # 5. Dessin : un petit carré par grain, placé par instanciation depuis l'image des positions
 matiere = obtenir('lg_matiere', constantMAT)
@@ -302,7 +305,8 @@ void main()
 ''', (traine_retour, rendu), (LARGEUR, HAUTEUR, 'rgba16float'))
 regler(traine_retour, 'top', traine.name)
 
-# 7. Finition : halo, courbe de tons, fond, et un disque sombre sous chaque personne
+# 7. Finition : halo, courbe de tons et fond. La personne n'est plus masquée par un disque sombre :
+# vivant.glsl pose un repère de lumière à sa place
 halo = obtenir('lg_halo', blurTOP)
 halo.inputConnectors[0].connect(traine)
 regler(halo, 'size', 14)
@@ -316,8 +320,6 @@ void main()
     couleur += mix(vec3(0.0, 0.003, 0.012), vec3(0.012, 0.002, 0.0), smoothstep(0.0, 1.0, uTemps.y));
     vec2 centre = (uv - 0.5) * vec2(1.15, 1.0);
     couleur *= 1.0 - 0.6 * dot(centre, centre);
-    float personne = texture(sTD2DInputs[2], uv).b;
-    couleur *= 1.0 - 0.9 * smoothstep(0.45, 0.8, personne);
     fragColor = TDOutputSwizzle(vec4(couleur, 1.0));
 }
 ''', (traine, halo, courant), (LARGEUR, HAUTEUR, 'rgba16float'))

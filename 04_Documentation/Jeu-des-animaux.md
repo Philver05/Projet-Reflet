@@ -1,0 +1,44 @@
+# Le jeu des animaux
+
+Note du 16 novembre 2026. Elle décrit le jeu construit dans `03_Developpement/touchdesigner/vivant_meneur.py`.
+
+## L'idée
+
+Les animaux sont rares et ils fuient. On les attrape en les touchant. Chaque prise fait avancer le jeu d'un cran, jusqu'à un animal de légende qui ne reste qu'une minute.
+
+Il n'y a rien à expliquer au public. Une personne entre, voit quelques poissons s'écarter d'elle, essaie d'en toucher un, et comprend le reste toute seule.
+
+## Les trois étages
+
+| Étage | Dans l'eau | Dans la lave | Quand il est là |
+|---|---|---|---|
+| Les communs | 6 poissons | 6 papillons de braise | Toujours. Un commun attrapé est remplacé par un autre, qui entre par un bord. |
+| Le rare | 1 raie | 1 salamandre | Après 4 communs attrapés. |
+| La légende | 1 baleine | 1 phénix | Après le rare. Elle repart au bout d'une minute si personne ne l'attrape. |
+
+Au repos, le sol ne porte donc que six petits animaux. Les grands sont des événements.
+
+## Ce qui rend la poursuite possible
+
+- **Les animaux vont plus vite qu'un marcheur**, mais ils s'essoufflent. Après quelques secondes de fuite, ils ralentissent et se laissent rattraper. Ils reprennent leur souffle dès qu'on les laisse.
+- **Le souffle règle la difficulté.** Un poisson tient environ cinq secondes de fuite à fond, la raie dix, la baleine plus de vingt.
+- **Les animaux restent sur le sol.** On peut les acculer contre un bord, seul ou à plusieurs. Près d'un bord, ils virent pour le longer et tenter de ressortir du coin.
+- **Un animal qui entre ne peut pas être attrapé pendant quatre secondes**, et il entre par le bord le plus loin des gens. On le voit arriver.
+
+## Ce que le public reçoit
+
+- **À chaque prise**, l'animal éclate en poussière de lumière et une onde s'élargit sur le sol.
+- **À la prise du rare**, une grande onde part du centre : la légende arrive.
+- **À la prise de la légende**, sept fleurs éclosent sur tout le sol pendant une dizaine de secondes. Ensuite le sol se repose trois quarts de minute, pendant lesquels les prises ne comptent pas.
+
+## Ce qui est mesuré, et ce qui ne l'est pas
+
+Un chasseur fictif, qui marche vite et vise toujours le plus gros animal, boucle un cycle complet en 70 à 100 secondes. Il attrape son premier poisson en 4 à 20 secondes. Le script `pont/essai_du_jeu.py` refait cette mesure.
+
+Ce chasseur est plus efficace qu'une vraie personne : il ne se trompe jamais de direction et ne s'arrête pas. Avec de vraies personnes, le cycle sera plus long. **Aucune partie n'a encore été jouée par un humain.** Tous les réglages sont en tête de `vivant_meneur.py`.
+
+## Les pistes pour la suite
+
+- **Le son** : un fond sonore par monde, un cri ou un chant par animal, un son à chaque prise. C'est le prochain chantier nommé par Philippe.
+- **Le jeu à plusieurs** : la légende pourrait n'être attrapée que si deux personnes la touchent presque en même temps.
+- **Le lien avec la chaleur** : aujourd'hui l'affluence fait virer l'eau à la lave. Les prises pourraient y contribuer aussi.

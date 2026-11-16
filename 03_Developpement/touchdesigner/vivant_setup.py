@@ -60,7 +60,7 @@ for rang, nom in enumerate(('chaleur', 'personnes', 'foule_en_plus', 'chasseur_f
 # 3. Les données des animaux et des fleurs, passées au shader dans une petite image
 donnees = recreer('sc_donnees', scriptTOP)
 donnees.par.outputresolution = 'custom'
-donnees.par.resolutionw, donnees.par.resolutionh = 64, 7
+donnees.par.resolutionw, donnees.par.resolutionh = 64, 8
 donnees.par.format = 'rgba32float'
 donnees.par.callbacks.eval().text = '''def onCook(scriptOp):
     scriptOp.copyNumpyArray(op('sc_meneur').module.DONNEES)

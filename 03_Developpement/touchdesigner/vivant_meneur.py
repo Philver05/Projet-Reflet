@@ -1,5 +1,11 @@
-# Le meneur du vivant : à chaque image, il suit les personnes, mesure l'affluence, fait éclore les fleurs
-# et fait vivre les animaux. Il range tout dans DONNEES, que vivant.glsl lit pour dessiner.
+# Le meneur du vivant : à chaque image, il suit les personnes, mesure l'affluence, fait éclore les fleurs,
+# fait vivre les animaux et mène le jeu. Il range tout dans DONNEES, que vivant.glsl lit pour dessiner.
+#
+# Le jeu : les animaux sont rares et fuient. On les attrape en les touchant.
+#   - Les communs (un petit banc) sont toujours là. Ils fuient vite, mais on les surprend.
+#   - Attraper PRISES_POUR_LE_RARE communs fait entrer un animal rare.
+#   - Attraper le rare fait entrer la légende, qui ne reste que DUREE_DE_LA_LEGENDE.
+#   - Attraper la légende déclenche la floraison du sol entier, puis tout recommence.
 # Portage de la logique de 04_Documentation/simulations/lignes.html. Chargé par vivant_setup.py dans un Execute DAT.
 #
 # Le sol est mesuré en unités de 0 à 320 en largeur et de 0 à 180 en hauteur, comme la maquette.
@@ -26,7 +32,7 @@ FOULE_POUR_LA_LAVE = 5
 INERTIE_DE_LA_CHALEUR = 0.004
 
 # Fleurs
-PLACES_FLEURS = 12
+PLACES_FLEURS = 14
 # La fleur entoure le repère de lumière de la personne, que plus rien ne cache
 RAYON_FLEUR_MIN, RAYON_FLEUR_MAX = 34.0, 48.0
 ATTENTE_AVANT_FLEUR = 45
@@ -40,27 +46,43 @@ DISTANCE_DE_FUITE = 115.0
 # Part de la taille dessinée qu'un animal garde libre autour de lui
 PLACE_GARDEE = 0.8
 ESPECES = ('baleine', 'raie', 'poisson', 'salamandre', 'phenix', 'serpent', 'papillon')
+# Trois étages par monde : les communs, le rare, la légende. `fuite` est la vitesse que la peur ajoute, en unités de
+# sol par image. Un marcheur fait environ 1,9 : tous le distancent d'abord, puis s'essoufflent. C'est le souffle
+# (IMAGES_DE_SOUFFLE) qui règle la durée de la poursuite, plus longue pour le rare et la légende
+COMMUN, RARE, LEGENDE = 0, 1, 2
 MONDES = (
-    {'vivant': (0.5, 1.1, 1.6), 'faune': (
-        {'espece': 'baleine', 'nombre': 1, 'taille': 470, 'allure': 0.42, 'battement': 0.022},
-        {'espece': 'raie', 'nombre': 2, 'taille': 230, 'allure': 0.5, 'battement': 0.035},
-        {'espece': 'poisson', 'nombre': 9, 'taille': 56, 'allure': 0.85, 'battement': 0.22, 'gregaire': True})},
-    {'vivant': (1.3, 0.55, 0.1), 'faune': (
-        {'espece': 'phenix', 'nombre': 1, 'taille': 460, 'allure': 0.6, 'battement': 0.04},
-        {'espece': 'salamandre', 'nombre': 2, 'taille': 320, 'allure': 0.5, 'battement': 0.06},
-        {'espece': 'serpent', 'nombre': 1, 'taille': 400, 'allure': 0.55, 'battement': 0.06},
-        {'espece': 'papillon', 'nombre': 8, 'taille': 74, 'allure': 0.75, 'battement': 0.3, 'gregaire': True})},
+    {'vivant': (0.5, 1.1, 1.6), 'etages': (
+        {'espece': 'poisson', 'nombre': 6, 'taille': 56, 'allure': 0.85, 'battement': 0.22, 'fuite': 2.8, 'gregaire': True},
+        {'espece': 'raie', 'nombre': 1, 'taille': 250, 'allure': 0.5, 'battement': 0.035, 'fuite': 2.6},
+        {'espece': 'baleine', 'nombre': 1, 'taille': 500, 'allure': 0.42, 'battement': 0.022, 'fuite': 2.4})},
+    {'vivant': (1.3, 0.55, 0.1), 'etages': (
+        {'espece': 'papillon', 'nombre': 6, 'taille': 74, 'allure': 0.75, 'battement': 0.3, 'fuite': 2.8, 'gregaire': True},
+        {'espece': 'salamandre', 'nombre': 1, 'taille': 320, 'allure': 0.5, 'battement': 0.06, 'fuite': 2.6},
+        {'espece': 'phenix', 'nombre': 1, 'taille': 480, 'allure': 0.6, 'battement': 0.04, 'fuite': 2.4})},
 )
+PRISES_POUR_LE_RARE = 4
+# Après la légende, le sol se repose : pendant ce temps les prises ne comptent pas. La rareté se mérite
+TREVE_APRES_LA_LEGENDE = 60 * 45
+# Un animal poursuivi s'essouffle : après ce nombre d'images de fuite à fond, il ne va plus qu'au quart de sa vitesse
+# de fuite et se laisse rattraper. Il reprend son souffle dès qu'on le laisse. C'est ce qui récompense la poursuite
+IMAGES_DE_SOUFFLE = (300, 600, 1400)
+REPRISE_DU_SOUFFLE = 0.002
+DUREE_DE_LA_LEGENDE = 60 * 60     # en images : une minute, puis elle repart
+FLEURS_DE_LA_FLORAISON = 7
+DUREE_DE_LA_FLORAISON = 60 * 9
 
 # Une ligne par sorte de donnée, une colonne par animal ou par fleur
-LIGNE_PLACE, LIGNE_POSTURE, LIGNE_TEINTE, LIGNE_FLEUR, LIGNE_PETALES, LIGNE_EFFORT, LIGNE_VISITEUR = 0, 1, 2, 3, 4, 5, 6
+LIGNE_PLACE, LIGNE_POSTURE, LIGNE_TEINTE, LIGNE_FLEUR, LIGNE_PETALES, LIGNE_EFFORT, LIGNE_VISITEUR, LIGNE_ONDE = range(8)
 PLACES_VISITEURS = 16
-DONNEES = np.zeros((7, 64, 4), dtype=np.float32)
+PLACES_ONDES = 8
+DONNEES = np.zeros((8, 64, 4), dtype=np.float32)
 
 visiteurs = []
 fleurs = []
 habitants = []
-etat = {'chaleur': 0.0, 'temps': 0}
+# Les ondes de lumière qui s'élargissent sur le sol à chaque prise
+ondes = []
+etat = {'chaleur': 0.0, 'temps': 0, 'etage': COMMUN, 'prises': 0, 'legende_restante': 0, 'treve': 0, 'presences': (1.0, 0.0)}
 
 
 # ---------- Suivi des personnes ----------
@@ -110,12 +132,21 @@ chasseur = {'x': 160.0, 'y': 90.0, 'vx': 0.0, 'vy': 0.0, 'repos': 0, 'absence': 
 
 
 def promener_le_chasseur_fictif():
-    """Un visiteur fictif qui parcourt le sol, pour essayer la fuite des animaux sans personne sous la Kinect."""
-    temps = etat['temps']
-    x = LARGEUR_SOL * (0.5 + 0.4 * math.sin(temps * 0.011))
-    y = HAUTEUR_SOL * (0.5 + 0.38 * math.sin(temps * 0.017 + 1.0))
-    chasseur['vx'], chasseur['vy'] = x - chasseur['x'], y - chasseur['y']
-    chasseur['x'], chasseur['y'] = x, y
+    """Un visiteur fictif qui court après l'animal visible le plus proche, pour essayer le jeu sans personne sous la Kinect."""
+    proies = [h for h in habitants if est_visible(h) and not h['pris']]
+    cible = chasseur.get('cible')
+    # Comme une vraie personne, il vise le plus gros animal en vue et ne le lâche pas pendant vingt secondes
+    if cible not in proies or etat['temps'] > chasseur.get('fin_de_poursuite', 0):
+        cible = min(proies, key=lambda h: (-h['etage'], math.hypot(h['x'] - chasseur['x'], h['y'] - chasseur['y'])), default=None)
+        chasseur['cible'], chasseur['fin_de_poursuite'] = cible, etat['temps'] + 1200
+    if cible is None:
+        return
+    dx, dy = cible['x'] - chasseur['x'], cible['y'] - chasseur['y']
+    distance = math.hypot(dx, dy) + 0.001
+    # Un marcheur pressé, qui ne sort pas du sol
+    chasseur['vx'], chasseur['vy'] = dx / distance * 1.9, dy / distance * 1.9
+    chasseur['x'] = borner(chasseur['x'] + chasseur['vx'], 0, LARGEUR_SOL)
+    chasseur['y'] = borner(chasseur['y'] + chasseur['vy'], 0, HAUTEUR_SOL)
     compter_le_repos(chasseur)
 
 
@@ -153,39 +184,130 @@ def faire_pousser(visiteur):
                    'rayon': RAYON_FLEUR_MIN + random.random() * (RAYON_FLEUR_MAX - RAYON_FLEUR_MIN)})
 
 
+def faire_fleurir_le_sol():
+    """La récompense de la légende : des fleurs éclosent partout sur le sol, puis se referment."""
+    dose = etat['chaleur'] ** 2 * (3 - 2 * etat['chaleur'])
+    for _ in range(FLEURS_DE_LA_FLORAISON):
+        variation = 0.75 + random.random() * 0.5
+        teinte = [min((eau + (lave - eau) * dose) * variation, 1.2) for eau, lave in zip(PETALE_EAU, PETALE_LAVE)]
+        fleurs.append({'x': 30 + random.random() * (LARGEUR_SOL - 60), 'y': 25 + random.random() * (HAUTEUR_SOL - 50),
+                       'ouverture': 0.0, 'tenue': True, 'hote': None, 'duree': DUREE_DE_LA_FLORAISON + random.randrange(120),
+                       'angle': random.random() * 6.28, 'teinte': teinte,
+                       'rayon': RAYON_FLEUR_MIN + random.random() * (RAYON_FLEUR_MAX - RAYON_FLEUR_MIN)})
+
+
 def cultiver_le_jardin():
     for visiteur in visiteurs:
         deja_fleuri = any(fleur['tenue'] and fleur['hote'] is visiteur for fleur in fleurs)
-        if visiteur['repos'] > ATTENTE_AVANT_FLEUR and not deja_fleuri and len(fleurs) < PLACES_FLEURS:
+        if visiteur['repos'] > ATTENTE_AVANT_FLEUR and not deja_fleuri and len(fleurs) < PLACES_FLEURS - FLEURS_DE_LA_FLORAISON:
             faire_pousser(visiteur)
     for fleur in fleurs:
-        if fleur['hote'] not in visiteurs or fleur['hote']['repos'] == 0:
+        if fleur['hote'] is None:
+            # Une fleur de la floraison ne dépend de personne : elle tient le temps qui lui est donné
+            fleur['duree'] -= 1
+            fleur['tenue'] = fleur['duree'] > 0
+        elif fleur['hote'] not in visiteurs or fleur['hote']['repos'] == 0:
             fleur['tenue'] = False
         fleur['ouverture'] = min(1.0, fleur['ouverture'] + 1 / 110) if fleur['tenue'] else fleur['ouverture'] - 1 / 70
         fleur['angle'] += 0.002
     fleurs[:] = [fleur for fleur in fleurs if fleur['ouverture'] > 0]
 
 
-# ---------- Faune : plusieurs espèces par monde ----------
+# ---------- Faune : peu d'animaux, qui entrent par les bords ----------
 
-def peupler():
-    habitants.clear()
+def faire_entrer(monde, etage, meneur=None):
+    """Fait entrer un animal par un bord du sol, tourné vers l'intérieur. Il apparaît peu à peu."""
+    modele = MONDES[monde]['etages'][etage]
+    taille = modele['taille'] * (0.9 + random.random() * 0.2)
+    rayon = taille / 8
+    entrees = ((-rayon, random.random() * HAUTEUR_SOL, 0.0), (LARGEUR_SOL + rayon, random.random() * HAUTEUR_SOL, math.pi),
+               (random.random() * LARGEUR_SOL, -rayon, math.pi / 2), (random.random() * LARGEUR_SOL, HAUTEUR_SOL + rayon, -math.pi / 2))
+    # Il entre par le bord le plus loin des personnes : on le voit arriver, on ne le reçoit pas dans les pieds
+    x, y, cap = max(entrees, key=lambda e: min((math.hypot(e[0] - v['x'], e[1] - v['y']) for v in visiteurs), default=random.random()))
+    habitant = {
+        'espece': ESPECES.index(modele['espece']), 'monde': monde, 'etage': etage, 'teinte': MONDES[monde]['vivant'], 'meneur': meneur,
+        'x': x, 'y': y, 'cap': cap, 'virage': 0.0, 'nage': random.random() * 6.28, 'eclat': 0.0, 'elan': 0.0, 'effort': 0.8, 'vitesse': 0.0,
+        'humeur': [random.random() * 6.28 for _ in range(4)], 'caps': [cap] * MEMOIRE, 'instant': 0,
+        'taille': taille, 'allure': modele['allure'] * (0.85 + random.random() * 0.3), 'battement': modele['battement'],
+        'fuite': modele['fuite'], 'souffle': 1.0, 'vie': 0.0, 'pris': False, 'part': False, 'entree': 240}
+    habitants.append(habitant)
+    return habitant
+
+
+def completer_les_communs():
+    """Garde le banc de chaque monde au complet : un commun attrapé est remplacé par un autre, qui entre par un bord."""
     for monde, description in enumerate(MONDES):
-        for modele in description['faune']:
-            meneur = None
-            for _ in range(modele['nombre']):
-                cap = random.random() * 6.28
-                habitant = {
-                    'espece': ESPECES.index(modele['espece']), 'monde': monde, 'teinte': description['vivant'], 'meneur': meneur,
-                    'x': 40 + random.random() * (LARGEUR_SOL - 80), 'y': 30 + random.random() * (HAUTEUR_SOL - 60),
-                    'cap': cap, 'virage': 0.0, 'nage': random.random() * 6.28, 'eclat': 0.0, 'elan': 0.0, 'effort': 0.5, 'vitesse': 0.0,
-                    'humeur': [random.random() * 6.28 for _ in range(4)],
-                    'caps': [cap] * MEMOIRE, 'instant': 0,
-                    'taille': modele['taille'] * (0.8 + random.random() * 0.4),
-                    'allure': modele['allure'] * (0.85 + random.random() * 0.3), 'battement': modele['battement']}
-                if modele.get('gregaire') and meneur is None:
-                    meneur = habitant
-                habitants.append(habitant)
+        banc = [h for h in habitants if h['monde'] == monde and h['etage'] == COMMUN and not h['pris']]
+        meneur = banc[0] if banc else None
+        for membre in banc[1:]:
+            membre['meneur'] = meneur
+        if meneur is not None:
+            meneur['meneur'] = None
+        for _ in range(description['etages'][COMMUN]['nombre'] - len(banc)):
+            nouveau = faire_entrer(monde, COMMUN, meneur)
+            meneur = meneur or nouveau
+
+
+def faire_entrer_l_etage(etage):
+    for monde in range(len(MONDES)):
+        faire_entrer(monde, etage)
+
+
+def est_visible(habitant):
+    return etat['presences'][habitant['monde']] > 0.5 and habitant['vie'] > 0.5
+
+
+def lancer_une_onde(x, y, force):
+    if len(ondes) < PLACES_ONDES:
+        ondes.append({'x': x, 'y': y, 'rayon': 4.0, 'force': force})
+
+
+def attraper(habitant):
+    """Une personne vient de toucher l'animal : il éclate en poussière de lumière et le jeu avance d'un cran."""
+    habitant['pris'] = True
+    habitant['eclat'] = 1.0
+    lancer_une_onde(habitant['x'], habitant['y'], (0.5, 1.0, 2.0)[habitant['etage']])
+    if habitant['etage'] == COMMUN:
+        etat['prises'] += 1 if etat['treve'] == 0 else 0
+        if etat['etage'] == COMMUN and etat['prises'] >= PRISES_POUR_LE_RARE:
+            etat['etage'] = RARE
+            faire_entrer_l_etage(RARE)
+    elif habitant['etage'] == RARE:
+        etat['etage'] = LEGENDE
+        etat['legende_restante'] = DUREE_DE_LA_LEGENDE
+        # Une grande onde part du centre : la légende arrive
+        lancer_une_onde(LARGEUR_SOL / 2, HAUTEUR_SOL / 2, 2.0)
+        faire_entrer_l_etage(LEGENDE)
+    else:
+        faire_fleurir_le_sol()
+        recommencer_le_jeu()
+        etat['treve'] = TREVE_APRES_LA_LEGENDE
+
+
+def recommencer_le_jeu():
+    etat['etage'], etat['prises'], etat['legende_restante'] = COMMUN, 0, 0
+    for habitant in habitants:
+        if habitant['etage'] != COMMUN and not habitant['pris']:
+            habitant['part'] = True
+
+
+def mener_le_jeu():
+    """Fait vieillir les ondes, retire les animaux disparus, et laisse repartir la légende que personne n'a attrapée."""
+    for onde in ondes:
+        onde['rayon'] += 2.2
+        onde['force'] *= 0.985
+    ondes[:] = [onde for onde in ondes if onde['rayon'] < 420]
+    for habitant in habitants:
+        s_efface = habitant['pris'] or habitant['part']
+        habitant['vie'] = borner(habitant['vie'] + (-0.02 if s_efface else 0.012))
+        habitant['entree'] = max(0, habitant['entree'] - 1)
+    habitants[:] = [h for h in habitants if h['vie'] > 0 or not (h['pris'] or h['part'])]
+    etat['treve'] = max(0, etat['treve'] - 1)
+    if etat['etage'] == LEGENDE:
+        etat['legende_restante'] -= 1
+        if etat['legende_restante'] <= 0:
+            recommencer_le_jeu()
+    completer_les_communs()
 
 
 def ecart_vers(habitant, angle_vise):
@@ -193,19 +315,36 @@ def ecart_vers(habitant, angle_vise):
 
 
 def reagir_aux_visiteurs(habitant):
-    """Fuit quiconque approche, immobile ou non, en prenant de l'élan. Éclate si on lui fonce dessus."""
+    """Fuit quiconque approche, immobile ou non, en prenant de l'élan. Se fait attraper si on le touche."""
     consigne = 0.0
-    rayon_corps = max(9.0, habitant['taille'] * 0.04)
+    if habitant['pris'] or not est_visible(habitant):
+        return consigne
+    # Tant qu'il n'est pas tout à fait entré, il fuit mais on ne peut pas encore l'attraper
+    prenable = habitant['entree'] == 0 and habitant['vie'] > 0.9
+    # On touche un animal en entrant dans le cœur de son corps, à peu près la moitié de ce qu'on en voit
+    rayon_de_prise = max(10.0, habitant['taille'] / 8 * 0.3)
     for visiteur in visiteurs:
         dx, dy = habitant['x'] - visiteur['x'], habitant['y'] - visiteur['y']
         distance = math.hypot(dx, dy)
-        if not est_immobile(visiteur) and distance < rayon_corps:
-            habitant['eclat'] = 1.0
+        if prenable and distance < rayon_de_prise:
+            attraper(habitant)
+            return consigne
         if distance < DISTANCE_DE_FUITE:
             urgence = 1 - distance / DISTANCE_DE_FUITE
             consigne += ecart_vers(habitant, math.atan2(dy, dx)) * 0.12 * urgence
             habitant['elan'] = max(habitant['elan'], urgence)
     return consigne
+
+
+def longer_les_bords(habitant):
+    """Un animal en fuite près d'un bord ne s'y écrase pas : il vire pour le longer et ressortir du coin."""
+    PORTEE = 38.0
+    vers_l_interieur_x = max(0.0, 1 - habitant['x'] / PORTEE) - max(0.0, 1 - (LARGEUR_SOL - habitant['x']) / PORTEE)
+    vers_l_interieur_y = max(0.0, 1 - habitant['y'] / PORTEE) - max(0.0, 1 - (HAUTEUR_SOL - habitant['y']) / PORTEE)
+    force = math.hypot(vers_l_interieur_x, vers_l_interieur_y)
+    if force < 0.01:
+        return 0.0
+    return ecart_vers(habitant, math.atan2(vers_l_interieur_y, vers_l_interieur_x)) * 0.16 * min(force, 1.0)
 
 
 def rayon_de(habitant):
@@ -216,7 +355,7 @@ def eviter_les_autres(habitant):
     """Chacun garde sa place : deux animaux du même monde ne se chevauchent pas."""
     consigne = 0.0
     for autre in habitants:
-        if autre is habitant or autre['monde'] != habitant['monde']:
+        if autre is habitant or autre['monde'] != habitant['monde'] or autre['pris']:
             continue
         dx, dy = habitant['x'] - autre['x'], habitant['y'] - autre['y']
         distance = math.hypot(dx, dy) + 0.001
@@ -256,26 +395,21 @@ def choisir_l_effort(habitant):
     return borner(0.15 + 0.6 * envie ** 3 + habitant['elan'] + 0.5 * habitant['eclat'])
 
 
-def rentrer_par_l_autre_bord(habitant):
-    """Un animal qui sort du sol en fuyant revient par le bord opposé : on peut le chasser hors du sol."""
-    rayon = habitant['taille'] / 8
-    if habitant['x'] < -rayon:
-        habitant['x'] = LARGEUR_SOL + rayon
-    elif habitant['x'] > LARGEUR_SOL + rayon:
-        habitant['x'] = -rayon
-    if habitant['y'] < -rayon:
-        habitant['y'] = HAUTEUR_SOL + rayon
-    elif habitant['y'] > HAUTEUR_SOL + rayon:
-        habitant['y'] = -rayon
-
-
 def vivre(habitant, rang):
     marge = min(45.0, 12 + habitant['taille'] * 0.07)
     consigne = flaner(habitant) + reagir_aux_visiteurs(habitant) + suivre_le_groupe(habitant) + eviter_les_autres(habitant)
     dehors = (habitant['x'] < marge or habitant['x'] > LARGEUR_SOL - marge
               or habitant['y'] < marge or habitant['y'] > HAUTEUR_SOL - marge)
     en_fuite = habitant['elan'] > 0.15
-    if dehors and not en_fuite:
+    # Une fois entré, un animal reste sur le sol : on peut l'acculer contre un bord, seul ou à plusieurs.
+    # (Les laisser sortir par un bord pour rentrer par l'autre les rendait presque impossibles à attraper.)
+    reste_sur_le_sol = habitant['entree'] == 0
+    if habitant['part']:
+        # Un animal qui repart file droit devant lui, hors du sol
+        consigne = 0.0
+    elif en_fuite and reste_sur_le_sol:
+        consigne += longer_les_bords(habitant)
+    elif dehors and not en_fuite:
         vers_le_centre = math.atan2(HAUTEUR_SOL / 2 - habitant['y'], LARGEUR_SOL / 2 - habitant['x'])
         consigne += ecart_vers(habitant, vers_le_centre) * 0.03
     # Les gros animaux tournent plus lentement, sauf quand ils fuient
@@ -288,14 +422,23 @@ def vivre(habitant, rang):
     # l'animal accélère en battant, puis glisse sur son erre
     voulu = choisir_l_effort(habitant)
     habitant['effort'] += (voulu - habitant['effort']) * (0.12 if voulu > habitant['effort'] else 0.02)
-    visee = habitant['allure'] * (0.55 + 1.1 * habitant['effort'] + 3.4 * habitant['elan'])
+    if en_fuite:
+        habitant['souffle'] = max(0.0, habitant['souffle'] - habitant['elan'] / IMAGES_DE_SOUFFLE[habitant['etage']])
+    else:
+        habitant['souffle'] = min(1.0, habitant['souffle'] + REPRISE_DU_SOUFFLE)
+    visee = habitant['allure'] * (0.55 + 1.1 * habitant['effort']) + habitant['fuite'] * habitant['elan'] * (0.25 + 0.75 * habitant['souffle'])
+    if habitant['pris']:
+        visee = 0.0
     habitant['vitesse'] += (visee - habitant['vitesse']) * (0.08 if visee > habitant['vitesse'] else 0.015)
     habitant['x'] += math.cos(habitant['cap']) * habitant['vitesse']
     habitant['y'] += math.sin(habitant['cap']) * habitant['vitesse']
-    rentrer_par_l_autre_bord(habitant)
+    if reste_sur_le_sol and not habitant['part']:
+        habitant['x'] = borner(habitant['x'], 0, LARGEUR_SOL)
+        habitant['y'] = borner(habitant['y'], 0, HAUTEUR_SOL)
     # La queue bat d'autant plus vite que l'animal force
     habitant['nage'] += habitant['battement'] * (0.5 + 2.2 * habitant['effort'])
-    habitant['eclat'] *= 0.94
+    # Un animal attrapé reste en poussière jusqu'à disparaître
+    habitant['eclat'] = 1.0 if habitant['pris'] else habitant['eclat'] * 0.94
     habitant['elan'] *= 0.98
 
 
@@ -318,7 +461,7 @@ def mesurer_la_posture(habitant):
 def ranger_les_donnees(presences):
     DONNEES.fill(0)
     for rang, habitant in enumerate(habitants[:PLACES_FAUNE]):
-        presence = presences[habitant['monde']]
+        presence = presences[habitant['monde']] * habitant['vie']
         avant, arriere = mesurer_la_posture(habitant)
         # Le rayon du dessin vaut un huitième de la taille de la maquette, qui était en pixels d'un écran de 1280
         DONNEES[LIGNE_PLACE, rang] = (habitant['x'], habitant['y'], habitant['taille'] / 8, habitant['cap'])
@@ -328,6 +471,8 @@ def ranger_les_donnees(presences):
     for rang, visiteur in enumerate(visiteurs[:PLACES_VISITEURS]):
         # Le troisième nombre vaut 1 quand la place est occupée
         DONNEES[LIGNE_VISITEUR, rang] = (visiteur['x'], visiteur['y'], 1, visiteur['repos'])
+    for rang, onde in enumerate(ondes[:PLACES_ONDES]):
+        DONNEES[LIGNE_ONDE, rang] = (onde['x'], onde['y'], onde['rayon'], onde['force'])
     for rang, fleur in enumerate(fleurs[:PLACES_FLEURS]):
         DONNEES[LIGNE_FLEUR, rang] = (fleur['x'], fleur['y'], fleur['rayon'], fleur['angle'])
         DONNEES[LIGNE_PETALES, rang] = (fleur['ouverture'], *fleur['teinte'])
@@ -336,8 +481,7 @@ def ranger_les_donnees(presences):
 def onFrameStart(frame):
     tableau = op('sc_etat')
     etat['temps'] += 1
-    if not habitants:
-        peupler()
+    etat['presences'] = calculer_les_presences()
     if chasseur in visiteurs:
         visiteurs.remove(chasseur)
     suivre_les_personnes()
@@ -346,9 +490,10 @@ def onFrameStart(frame):
         visiteurs.append(chasseur)
     mesurer_l_affluence(int(tableau.par.value2.eval()))
     cultiver_le_jardin()
-    for rang, habitant in enumerate(habitants):
+    mener_le_jeu()
+    for rang, habitant in enumerate(list(habitants)):
         vivre(habitant, rang)
-    ranger_les_donnees(calculer_les_presences())
+    ranger_les_donnees(etat['presences'])
     tableau.par.value0 = etat['chaleur']
     tableau.par.value1 = len(visiteurs)
     op('sc_donnees').cook(force=True)

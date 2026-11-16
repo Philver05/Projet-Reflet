@@ -24,8 +24,10 @@ def recreer(nom, type_op):
 sources = [reseau.op(nom) for nom in ('kn_kinect', 'kn_profondeur', 'kn_masque')]
 if any(source is None for source in sources):
     raise RuntimeError('Kinect absente : lancer kinect_setup.py avant')
-for ancien in reseau.findChildren(name='kn_vue_*', depth=1):
-    ancien.destroy()
+# Détruire un GLSL TOP détruit aussi les textes qui lui sont attachés : on vérifie que chaque nœud existe encore
+for nom in [noeud.name for noeud in reseau.children if noeud.name.startswith('kn_vue_')]:
+    if reseau.op(nom) is not None:
+        reseau.op(nom).destroy()
 
 # Un seul shader range les trois images côte à côte, chacune entière dans sa case
 code = reseau.create(textDAT, 'kn_vue_code')

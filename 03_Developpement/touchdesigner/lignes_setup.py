@@ -1,10 +1,10 @@
 # Portage de 04_Documentation/simulations/lignes.html, première version : les lignes de lumière.
 # 70 400 grains sont portés par un courant qui va de gauche à droite et qui s'écarte des personnes.
 # Chaque grain est dessiné comme un petit carré dans une image qui s'efface lentement : sa trajectoire devient une ligne.
-# Les personnes viennent pour l'instant du masque de mouvement existant (null1). SIMULATION ajoute deux marcheurs fictifs.
+# Les personnes viennent du masque porté par null1 (la Kinect sur le Mac). SIMULATION = True ajoute deux marcheurs fictifs.
 #
 # exec(open(project.folder + '/lignes_setup.py', encoding='utf-8').read())
-SIMULATION = globals().get('SIMULATION', True)
+SIMULATION = globals().get('SIMULATION', False)
 COURANT = globals().get('COURANT', 1.3)
 POUSSEE = globals().get('POUSSEE', 4.0)
 GAIN_MASQUE = globals().get('GAIN_MASQUE', 3.0)

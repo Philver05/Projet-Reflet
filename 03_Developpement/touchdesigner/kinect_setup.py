@@ -102,7 +102,8 @@ run("decor = op('/project1/kn_decor'); decor.par.active = False; "
     "print('Décor mémorisé, mesuré sur', round(part * 100), '% de l image.' if part > 0.2 else '% de l image : TROP PEU, relancer le script.')",
     delayFrames=IMAGES_AVANT_DECOR)
 
-# 4. Présence : nettement plus près que le décor. Un décor inconnu compte comme très loin
+# 4. Présence : nettement plus près que le décor. Là où le décor n'a pas pu être mesuré (coins), rien ne compte :
+# les mesures y clignotent et feraient de fausses présences
 brut = creer_shader('kn_brut', f'''#define ECART_MIN {float(ECART_MIN)}
 #define MIROIR {1 if MIROIR else 0}
 out vec4 fragColor;
@@ -114,8 +115,7 @@ void main()
 #endif
     float distance_ici = texture(sTD2DInputs[0], uv).r;
     float distance_decor = texture(sTD2DInputs[1], uv).r;
-    if (distance_decor < 0.01) distance_decor = 1.0;
-    bool mesure_valide = distance_ici > 0.03;
+    bool mesure_valide = distance_ici > 0.03 && distance_decor > 0.01;
     // Les bords de l'image de profondeur sont peu fiables
     bool au_bord = uv.x < 0.03 || uv.x > 0.97 || uv.y < 0.04 || uv.y > 0.96;
     float presence = (mesure_valide && !au_bord && distance_decor - distance_ici > ECART_MIN) ? 1.0 : 0.0;
@@ -168,3 +168,7 @@ for i, noeud in enumerate((reveil, gardien, reseau.op('kn_brut_code'), reseau.op
 
 print('Kinect : décor mémorisé dans 10 secondes. Personne dans le champ.')
 print('Paramètres introuvables :', manquants or 'aucun')
+
+# Recréer les nœuds de la Kinect débranche la fenêtre de contrôle : on la reconstruit si elle existe
+if reseau.op('kn_vue') is not None:
+    exec(open(project.folder + '/kinect_vue.py', encoding='utf-8').read())

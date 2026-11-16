@@ -1,13 +1,13 @@
 # Portage de 04_Documentation/simulations/lignes.html, première version : les lignes de lumière.
-# 70 400 grains sont portés par un courant qui va de gauche à droite et qui s'écarte des personnes.
+# 70 400 grains sont portés par un courant qui va de gauche à droite et qui contourne les personnes.
 # Chaque grain est dessiné comme un petit carré dans une image qui s'efface lentement : sa trajectoire devient une ligne.
 # Les personnes viennent du masque porté par null1 (la Kinect sur le Mac). SIMULATION = True ajoute deux marcheurs fictifs.
 #
 # exec(open(project.folder + '/lignes_setup.py', encoding='utf-8').read())
 SIMULATION = globals().get('SIMULATION', False)
 COURANT = globals().get('COURANT', 1.3)
-POUSSEE = globals().get('POUSSEE', 4.0)
-GAIN_MASQUE = globals().get('GAIN_MASQUE', 3.0)
+GAIN_MASQUE = globals().get('GAIN_MASQUE', 2.0)
+FLOU_MASQUE = globals().get('FLOU_MASQUE', 3)
 TENUE = globals().get('TENUE', 0.95)
 ECLAT_DE_BASE = globals().get('ECLAT_DE_BASE', 0.03)
 TAILLE_GRAIN = globals().get('TAILLE_GRAIN', 0.0024)
@@ -109,48 +109,69 @@ float hasard(vec3 p)
 }
 '''
 
-# 1. Présence : le masque de mouvement, réduit et flouté à l'échelle d'un corps
+# 1. Présence : le masque des personnes, réduit et flouté à l'échelle d'un corps.
+# Rouge = présence, vert = présence × hauteur dans l'image : leur rapport donne la hauteur du centre de chaque personne
 reduit = obtenir('lg_masque_reduit', resolutionTOP)
 reduit.inputConnectors[0].connect(mouvement)
 fixer_taille(reduit, 160, 90, 'rgba8fixed')
+pese = shader('lg_masque_pese', '''out vec4 fragColor;
+void main()
+{
+    float presence = texture(sTD2DInputs[0], vUV.st).r;
+    fragColor = TDOutputSwizzle(vec4(presence, presence * vUV.t, 0.0, 1.0));
+}
+''', (reduit,), (160, 90, 'rgba16float'))
 masque = obtenir('lg_masque', blurTOP)
-masque.inputConnectors[0].connect(reduit)
-regler(masque, 'size', 6)
+masque.inputConnectors[0].connect(pese)
+regler(masque, 'size', FLOU_MASQUE)
 
-# 2. Courant : dérive de gauche à droite, écartée par la présence. Rouge et vert = vitesse, bleu = présence
+# 2. Courant : il va de gauche à droite et contourne les personnes sans se vider derrière elles.
+# La vitesse est tirée d'une fonction de courant (elle en est la pente, tournée d'un quart de tour) : rien ne s'y crée
+# ni ne s'y perd, donc les grains qui s'écartent devant une personne se rejoignent derrière elle, sans sillage vide.
+# Rouge et vert = vitesse, bleu = présence
 courant = shader('lg_courant', f'''#define SIMULATION {1 if SIMULATION else 0}
 #define COURANT {float(COURANT)}
-#define POUSSEE {float(POUSSEE)}
 #define GAIN_MASQUE {float(GAIN_MASQUE)}
+#define HAUTEUR_COURANT 288.0
 uniform vec4 uTemps;
 out vec4 fragColor;
 
-float presence(vec2 uv)
+// x = présence de 0 à 1, y = présence × hauteur du centre de la personne
+vec2 obstacle(vec2 uv)
 {{
-    float p = texture(sTD2DInputs[0], uv).r * GAIN_MASQUE;
+    vec2 lu = texture(sTD2DInputs[0], uv).rg;
+    float presence = clamp(lu.r * GAIN_MASQUE, 0.0, 1.0);
+    vec2 o = vec2(presence, lu.g * presence / max(lu.r, 0.0001));
 #if SIMULATION
     for (int i = 0; i < 2; i++)
     {{
         float rang = float(i);
         vec2 marcheur = 0.5 + 0.36 * vec2(sin(uTemps.x * 0.13 + rang * 2.4), cos(uTemps.x * 0.17 + rang * 1.3));
         vec2 ecart = (uv - marcheur) * vec2(1.0, {PROPORTION});
-        p += exp(-dot(ecart, ecart) * 900.0);
+        float p = exp(-dot(ecart, ecart) * 900.0);
+        o += vec2(p, p * marcheur.y);
     }}
+    o /= max(o.x, 1.0);
 #endif
-    return clamp(p, 0.0, 1.0);
+    return o;
+}}
+
+// Hors des personnes elle vaut la hauteur (courant droit). Dans une personne elle est constante (vitesse nulle)
+float fonction_de_courant(vec2 uv)
+{{
+    vec2 o = obstacle(uv);
+    return COURANT * HAUTEUR_COURANT * (uv.y * (1.0 - o.x) + o.y);
 }}
 
 void main()
 {{
     vec2 uv = vUV.st;
-    vec2 pas = vec2(0.012, 0.012 / {PROPORTION});
-    float ici = presence(uv);
-    vec2 pente = vec2(presence(uv + vec2(pas.x, 0.0)) - presence(uv - vec2(pas.x, 0.0)),
-                      presence(uv + vec2(0.0, pas.y)) - presence(uv - vec2(0.0, pas.y)));
-    vec2 vitesse = vec2(COURANT, 0.0) - pente * POUSSEE;
-    vitesse *= 1.0 - 0.8 * ici;
+    vec2 pas = 2.0 / vec2(512.0, 288.0);
+    float vers_le_haut = fonction_de_courant(uv + vec2(0.0, pas.y)) - fonction_de_courant(uv - vec2(0.0, pas.y));
+    float vers_la_droite = fonction_de_courant(uv + vec2(pas.x, 0.0)) - fonction_de_courant(uv - vec2(pas.x, 0.0));
+    vec2 vitesse = vec2(vers_le_haut, -vers_la_droite) / 4.0;
     vitesse += 0.12 * vec2(sin(uv.y * 9.0 + uTemps.x * 0.2), cos(uv.x * 7.0 - uTemps.x * 0.15));
-    fragColor = TDOutputSwizzle(vec4(vitesse, ici, 1.0));
+    fragColor = TDOutputSwizzle(vec4(vitesse, obstacle(uv).x, 1.0));
 }}
 ''', (masque,), (512, 288, 'rgba16float'))
 
@@ -189,7 +210,7 @@ void main()
     float tirage = hasard(vec3(gl_FragCoord.xy, 3.0));
     float eclat = pow(tirage, 5.0);
     vec3 couleur = mix(vec3(0.05, 0.3, 1.0), vec3(0.6, 0.95, 1.0), eveil);
-    fragColor = TDOutputSwizzle(vec4(couleur * (ECLAT_DE_BASE * (0.3 + eclat * 2.0) + eveil * 0.06 * (0.4 + tirage)), 1.0));
+    fragColor = TDOutputSwizzle(vec4(couleur * (ECLAT_DE_BASE * (0.3 + eclat * 2.0) + eveil * 0.035 * (0.4 + tirage)), 1.0));
 }}
 ''', (grains,), (GRAINS_L, GRAINS_H, 'rgba16float'))
 
@@ -270,11 +291,11 @@ void main()
 }
 ''', (traine, halo, courant), (LARGEUR, HAUTEUR, 'rgba16float'))
 
-noeuds = (reduit, masque, courant, semis, grains_retour, grains, teinte, matiere, geo, camera, rendu, traine_retour, traine, halo, finale)
+noeuds = (reduit, pese, masque, courant, semis, grains_retour, grains, teinte, matiere, geo, camera, rendu, traine_retour, traine, halo, finale)
 for i, noeud in enumerate(noeuds):
     noeud.nodeX = fenetre.nodeX - 2400 + 170 * i
     noeud.nodeY = fenetre.nodeY - 900
-for i, noeud in enumerate((courant, grains, teinte, traine, finale)):
+for i, noeud in enumerate((pese, courant, grains, teinte, traine, finale)):
     code = op('/project1/' + noeud.name + '_code')
     code.nodeX = noeud.nodeX
     code.nodeY = noeud.nodeY - 160

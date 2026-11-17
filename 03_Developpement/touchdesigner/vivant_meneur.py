@@ -103,7 +103,12 @@ etat = {'chaleur': 0.0, 'temps': 0, 'etage': COMMUN, 'prises': 0, 'legende_resta
 
 def lire_les_taches():
     """Renvoie le centre, en unités de sol, de chaque tache du masque assez grande pour être une personne."""
-    masque = op('sv_petit').numpyArray()[..., 0]
+    # Lecture différée : TouchDesigner rend l'image demandée au passage précédent, sans arrêter la carte graphique.
+    # Une lecture immédiate coûtait 16 millisecondes par image et faisait tomber la cadence
+    image = op('sv_petit').numpyArray(delayed=True)
+    if image is None:
+        return []
+    masque = image[..., 0]
     hauteur, largeur = masque.shape
     nombre, _, mesures, centres = cv2.connectedComponentsWithStats((masque > 0.5).astype(np.uint8), connectivity=8)
     return [(centres[i][0] / largeur * LARGEUR_SOL, centres[i][1] / hauteur * HAUTEUR_SOL)

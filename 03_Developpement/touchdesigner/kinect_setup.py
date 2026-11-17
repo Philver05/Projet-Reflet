@@ -84,8 +84,14 @@ if not deja_en_marche:
     run("op('/project1/kn_kinect').par.Active = True", delayFrames=IMAGES_AVANT_ALLUMAGE)
 
 # Le nœud ne lit l'appareil que lorsqu'il calcule : on le force à chaque image
-reveil = creer_execute('kn_reveil', '''def onFrameStart(frame):
-    op('kn_kinect').cook(force=True)
+# La Kinect livre 30 images par seconde : la lire une image sur deux suffit et soulage le processeur
+reveil = creer_execute('kn_reveil', '''PASSAGES = [0]
+
+
+def onFrameStart(frame):
+    PASSAGES[0] += 1
+    if PASSAGES[0] % 2 == 0:
+        op('kn_kinect').cook(force=True)
     return
 ''')
 

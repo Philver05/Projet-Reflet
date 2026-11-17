@@ -51,8 +51,28 @@ Un chasseur fictif, qui marche vite et vise toujours le plus gros animal, boucle
 
 Ce chasseur est plus efficace qu'une vraie personne : il ne se trompe jamais de direction et ne s'arrête pas. Avec de vraies personnes, le cycle sera plus long. **Aucune partie n'a encore été jouée par un humain.** Tous les réglages sont en tête de `vivant_meneur.py`.
 
+## Le son
+
+Choisi par Philippe le 16 novembre sur la planche `recherches/son/planche-son.html`. Tous les sons sont fabriqués par synthèse (`03_Developpement/son/fabriquer_les_sons.py`) : aucune licence à gérer.
+
+- **Une gamme imposée.** Ré, mi, fa dièse, la, si. Toutes les notes déclenchées en font partie, donc rien ne sonne faux à plusieurs.
+- **Un instrument par monde.** Des cloches de verre dans l'eau, des lames de bois dans la lave.
+- **Deux fonds, un curseur.** Le fond de l'eau et celui de la lave jouent en boucle, mélangés par la chaleur du sol.
+
+| Événement | Son |
+|---|---|
+| Une personne entre | La note la plus grave de la gamme |
+| Elle s'arrête, la fleur éclot | Quatre notes qui montent |
+| Une prise | Un éclat, et une note d'autant plus haute que l'animal est rare |
+| Le rare entre | Un appel grave qui glisse sur trois notes |
+| La légende entre | Un appel long et très grave |
+| La légende est attrapée | Toute la gamme en cascade sur trois octaves |
+
+Le montage est dans `03_Developpement/touchdesigner/son_setup.py`. Chaque son a son lecteur, et le meneur le rejoue par `jouer(nom)`. Le son sort par la sortie audio par défaut du Mac.
+
 ## Les pistes pour la suite
 
-- **Le son** : un fond sonore par monde, un cri ou un chant par animal, un son à chaque prise. C'est le prochain chantier nommé par Philippe.
+- **Un appel par espèce.** Aujourd'hui, tous les rares d'un monde ont le même appel.
+- **Le son qui suit la position**, à gauche ou à droite selon l'endroit de la prise.
 - **Le jeu à plusieurs** : la légende pourrait n'être attrapée que si deux personnes la touchent presque en même temps.
 - **Le lien avec la chaleur** : aujourd'hui l'affluence fait virer l'eau à la lave. Les prises pourraient y contribuer aussi.

@@ -128,6 +128,28 @@ etat = {'chaleur': 0.0, 'temps': 0, 'etage': COMMUN, 'prises': 0, 'legende_resta
         'avant_passage': 60 * 30, 'derniers': {}, 'presences': (1.0, 0.0)}
 
 
+# ---------- Le son : un lecteur par fichier, posé par son_setup.py ----------
+
+# Mis à False par les essais accélérés, qui déclencheraient des milliers de sons
+SON_ACTIF = [True]
+
+
+def monde_sonore():
+    return 'lave' if etat['chaleur'] > 0.5 else 'eau'
+
+
+def jouer(nom):
+    """Rejoue un son depuis son début. Sans effet si le son n'est pas monté dans le projet."""
+    lecteur = op('son_' + nom)
+    if SON_ACTIF[0] and lecteur is not None:
+        lecteur.par.cuepulse.pulse()
+
+
+def jouer_une_note(degre=None):
+    """Joue une note de la gamme dans l'instrument du monde en cours : cloche de verre dans l'eau, bois dans la lave."""
+    jouer(f'note_{monde_sonore()}_{random.randrange(5) if degre is None else degre}')
+
+
 # ---------- Suivi des personnes ----------
 
 def lire_les_taches():
@@ -154,6 +176,8 @@ def suivre_les_personnes():
         proche = min(libres, key=lambda v: math.hypot(v['x'] - x, v['y'] - y), default=None)
         if proche is None or math.hypot(proche['x'] - x, proche['y'] - y) > SAUT_MAX:
             visiteurs.append({'x': x, 'y': y, 'vx': 0.0, 'vy': 0.0, 'repos': 0, 'absence': 0, 'vu': True, 'ancre': (x, y)})
+            # Le sol salue celui qui entre par la note la plus grave de la gamme
+            jouer_une_note(0)
             continue
         ancien_x, ancien_y = proche['x'], proche['y']
         proche['x'] += (x - proche['x']) * 0.35
@@ -254,6 +278,7 @@ def faire_pousser(visiteur):
     dose = etat['chaleur'] ** 2 * (3 - 2 * etat['chaleur'])
     variation = 0.75 + random.random() * 0.5
     teinte = [min((eau + (lave - eau) * dose) * variation, 1.2) for eau, lave in zip(PETALE_EAU, PETALE_LAVE)]
+    jouer('eclosion_' + monde_sonore())
     fleurs.append({'x': visiteur['x'], 'y': visiteur['y'], 'ouverture': 0.0, 'tenue': True, 'hote': visiteur,
                    'angle': random.random() * 6.28, 'teinte': teinte,
                    'rayon': RAYON_FLEUR_MIN + random.random() * (RAYON_FLEUR_MAX - RAYON_FLEUR_MIN)})
@@ -261,6 +286,7 @@ def faire_pousser(visiteur):
 
 def faire_fleurir_le_sol():
     """La récompense de la légende : des fleurs éclosent partout sur le sol, puis se referment."""
+    jouer('floraison_' + monde_sonore())
     dose = etat['chaleur'] ** 2 * (3 - 2 * etat['chaleur'])
     # Une fleur par case d'une grille de quatre sur deux, tirée dans le désordre : elles couvrent le sol sans s'empiler
     cases = random.sample([(colonne, ligne) for colonne in range(4) for ligne in range(2)], FLEURS_DE_LA_FLORAISON)
@@ -398,6 +424,9 @@ def attraper(habitant):
     habitant['pris'] = True
     habitant['eclat'] = 1.0
     journal.append((etat['temps'], ESPECES[habitant['espece']]))
+    # Un éclat, et une note d'autant plus haute dans la gamme que l'animal est rare
+    jouer('eclat')
+    jouer_une_note((random.randrange(3), 3, 4)[habitant['etage']])
     lancer_une_onde(habitant['x'], habitant['y'], (0.5, 1.0, 2.0)[habitant['etage']])
     if habitant['etage'] != COMMUN:
         planter_une_trace(habitant)
@@ -411,6 +440,7 @@ def attraper(habitant):
         etat['legende_restante'] = DUREE_DE_LA_LEGENDE
         # Une grande onde part du centre : la légende arrive
         lancer_une_onde(LARGEUR_SOL / 2, HAUTEUR_SOL / 2, 2.0)
+        jouer('appel_legende_' + monde_sonore())
         faire_entrer_l_etage(LEGENDE)
     else:
         faire_fleurir_le_sol()
@@ -420,6 +450,7 @@ def attraper(habitant):
 
 def appeler_le_rare():
     etat['etage'], etat['rare_restant'] = RARE, DUREE_DU_RARE
+    jouer('appel_rare_' + monde_sonore())
     faire_entrer_l_etage(RARE)
 
 

@@ -81,6 +81,9 @@ vivant = creer_shader('sc_vivant', code_vivant, (donnees,))
 vivant.par.vec0name = 'uTemps'
 vivant.par.vec0valuex.expr = 'absTime.seconds % 3600'
 vivant.par.vec0valuey.expr = "op('/project1/sc_etat').par.value0.eval()"
+# Donner une expression ne suffit pas : sans ce mode, le paramètre garde sa valeur fixe
+vivant.par.vec0valuex.mode = ParMode.EXPRESSION
+vivant.par.vec0valuey.mode = ParMode.EXPRESSION
 code_scene = reseau.op('sc_scene_code') or reseau.create(textDAT, 'sc_scene_code')
 code_scene.text = '''out vec4 fragColor;
 void main()

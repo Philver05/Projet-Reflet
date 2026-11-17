@@ -6,11 +6,18 @@
 #   - Attraper PRISES_POUR_LE_RARE communs fait entrer un animal rare.
 #   - Attraper le rare fait entrer la légende, qui ne reste que DUREE_DE_LA_LEGENDE.
 #   - Attraper la légende déclenche la floraison du sol entier, puis tout recommence.
+# Trois ajouts donnent au jeu ses trois échelles de temps (04_Documentation/recherches/gamification/) :
+#   - le filet (la seconde) : deux personnes proches sont reliées par un fil de lumière qui attrape les animaux ;
+#   - le jardin des prises (la visite) : chaque grand animal attrapé laisse une fleur de sa couleur, qui pâlit ;
+#   - le bestiaire (la journée) : au bord du sol, les grands animaux en silhouettes, allumés une fois attrapés ce jour-là.
 # Portage de la logique de 04_Documentation/simulations/lignes.html. Chargé par vivant_setup.py dans un Execute DAT.
 #
 # Le sol est mesuré en unités de 0 à 320 en largeur et de 0 à 180 en hauteur, comme la maquette.
 
+import datetime
+import json
 import math
+import os
 import random
 
 import cv2
@@ -32,7 +39,7 @@ FOULE_POUR_LA_LAVE = 5
 INERTIE_DE_LA_CHALEUR = 0.004
 
 # Fleurs
-PLACES_FLEURS = 14
+PLACES_FLEURS = 24
 # La fleur entoure le repère de lumière de la personne, que plus rien ne cache
 RAYON_FLEUR_MIN, RAYON_FLEUR_MAX = 34.0, 48.0
 ATTENTE_AVANT_FLEUR = 45
@@ -84,11 +91,28 @@ DUREE_DE_LA_LEGENDE = 60 * 60     # en images : une minute, puis elle repart
 FLEURS_DE_LA_FLORAISON = 7
 DUREE_DE_LA_FLORAISON = 60 * 9
 
+# Le filet : deux personnes sont reliées quand elles sont à cette distance l'une de l'autre, ni collées ni trop loin
+FILET_MIN, FILET_MAX = 22.0, 125.0
+EPAISSEUR_DU_FILET = 5.0
+
+# Le jardin des prises : la fleur que laisse un grand animal attrapé, et le temps qu'elle met à disparaître
+COULEUR_DES_TRACES = {'raie': (0.45, 0.8, 1.2), 'tortue': (0.4, 1.1, 0.7), 'meduse': (1.0, 0.5, 1.1), 'requin': (0.7, 0.8, 1.0),
+                      'baleine': (0.5, 1.0, 1.3), 'pieuvre': (1.1, 0.45, 0.6), 'salamandre': (1.2, 0.6, 0.15),
+                      'serpent': (1.2, 0.35, 0.1), 'scarabee': (1.1, 0.8, 0.2), 'phenix': (1.3, 0.7, 0.2), 'dragon': (1.2, 0.3, 0.3)}
+DUREE_D_UNE_TRACE = 60 * 240
+TRACES_MAX = 8
+
+# Le bestiaire : une rangée de silhouettes en bas du sol. Ce qui a été attrapé dans la journée est gardé sur le disque
+FICHIER_DU_BESTIAIRE = project.folder + '/pont/bestiaire.json'
+RAYON_DU_BESTIAIRE = 9.0
+PREMIERE_PLACE_DU_BESTIAIRE = 40
+
 # Une ligne par sorte de donnée, une colonne par animal ou par fleur
-LIGNE_PLACE, LIGNE_POSTURE, LIGNE_TEINTE, LIGNE_FLEUR, LIGNE_PETALES, LIGNE_EFFORT, LIGNE_VISITEUR, LIGNE_ONDE = range(8)
+LIGNE_PLACE, LIGNE_POSTURE, LIGNE_TEINTE, LIGNE_FLEUR, LIGNE_PETALES, LIGNE_EFFORT, LIGNE_VISITEUR, LIGNE_ONDE, LIGNE_FILET = range(9)
 PLACES_VISITEURS = 16
 PLACES_ONDES = 8
-DONNEES = np.zeros((8, 64, 4), dtype=np.float32)
+PLACES_FILETS = 8
+DONNEES = np.zeros((9, 64, 4), dtype=np.float32)
 
 visiteurs = []
 fleurs = []
@@ -97,6 +121,8 @@ habitants = []
 ondes = []
 # La liste des prises (image, espèce), pour relire une partie après coup
 journal = []
+# Les fils de lumière tendus entre deux personnes : (personne, personne, force de 0 à 1)
+filets = []
 etat = {'chaleur': 0.0, 'temps': 0, 'etage': COMMUN, 'prises': 0, 'legende_restante': 0, 'rare_restant': 0, 'treve': 0,
         'avant_passage': 60 * 30, 'derniers': {}, 'presences': (1.0, 0.0)}
 
@@ -171,6 +197,33 @@ def promener_le_chasseur_fictif():
     compter_le_repos(chasseur)
 
 
+# ---------- Le filet : un fil de lumière entre deux personnes proches ----------
+
+def tendre_les_filets():
+    """Relie chaque personne à sa voisine la plus proche, si elle est à bonne distance. À cinq, on obtient quelques
+    fils et non une toile de dix."""
+    filets.clear()
+    deja_tendus = set()
+    for personne in visiteurs:
+        autres = [autre for autre in visiteurs if autre is not personne]
+        voisine = min(autres, key=lambda autre: math.hypot(personne['x'] - autre['x'], personne['y'] - autre['y']), default=None)
+        if voisine is None:
+            continue
+        distance = math.hypot(personne['x'] - voisine['x'], personne['y'] - voisine['y'])
+        paire = frozenset((id(personne), id(voisine)))
+        if FILET_MIN < distance < FILET_MAX and paire not in deja_tendus and len(filets) < PLACES_FILETS:
+            deja_tendus.add(paire)
+            # Le fil faiblit quand les deux personnes s'éloignent, jusqu'à se rompre
+            filets.append((personne, voisine, borner((FILET_MAX - distance) / 30)))
+
+
+def distance_au_fil(x, y, premier, second):
+    ax, ay, bx, by = premier['x'], premier['y'], second['x'], second['y']
+    longueur2 = (bx - ax) ** 2 + (by - ay) ** 2
+    part = borner(((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / longueur2) if longueur2 > 0 else 0.0
+    return math.hypot(x - (ax + part * (bx - ax)), y - (ay + part * (by - ay)))
+
+
 def est_immobile(visiteur):
     return visiteur['repos'] > IMAGES_POUR_ETRE_IMMOBILE
 
@@ -208,13 +261,14 @@ def faire_pousser(visiteur):
 def faire_fleurir_le_sol():
     """La récompense de la légende : des fleurs éclosent partout sur le sol, puis se referment."""
     dose = etat['chaleur'] ** 2 * (3 - 2 * etat['chaleur'])
-    for _ in range(FLEURS_DE_LA_FLORAISON):
+    # Une fleur par case d'une grille de quatre sur deux, tirée dans le désordre : elles couvrent le sol sans s'empiler
+    cases = random.sample([(colonne, ligne) for colonne in range(4) for ligne in range(2)], FLEURS_DE_LA_FLORAISON)
+    for colonne, ligne in cases:
         variation = 0.75 + random.random() * 0.5
         teinte = [min((eau + (lave - eau) * dose) * variation, 1.2) for eau, lave in zip(PETALE_EAU, PETALE_LAVE)]
-        fleurs.append({'x': 30 + random.random() * (LARGEUR_SOL - 60), 'y': 25 + random.random() * (HAUTEUR_SOL - 50),
+        fleurs.append({'x': (colonne + 0.25 + random.random() * 0.5) * LARGEUR_SOL / 4, 'y': 28 + (ligne + 0.2 + random.random() * 0.6) * (HAUTEUR_SOL - 34) / 2,
                        'ouverture': 0.0, 'tenue': True, 'hote': None, 'duree': DUREE_DE_LA_FLORAISON + random.randrange(120),
-                       'angle': random.random() * 6.28, 'teinte': teinte,
-                       'rayon': RAYON_FLEUR_MIN + random.random() * (RAYON_FLEUR_MAX - RAYON_FLEUR_MIN)})
+                       'angle': random.random() * 6.28, 'teinte': teinte, 'rayon': 24 + random.random() * 9})
 
 
 def cultiver_le_jardin():
@@ -286,6 +340,53 @@ def est_visible(habitant):
     return etat['presences'][habitant['monde']] > 0.5 and habitant['vie'] > 0.5
 
 
+def planter_une_trace(habitant):
+    """Le grand animal attrapé laisse une fleur de sa couleur, plus grande pour une légende, qui pâlira peu à peu."""
+    traces = [fleur for fleur in fleurs if fleur.get('trace')]
+    if len(traces) >= TRACES_MAX:
+        fleurs.remove(traces[0])
+    fleurs.append({'x': borner(habitant['x'], 20, LARGEUR_SOL - 20), 'y': borner(habitant['y'], 30, HAUTEUR_SOL - 15),
+                   'ouverture': 0.0, 'tenue': True, 'hote': None, 'trace': True, 'duree': DUREE_D_UNE_TRACE,
+                   'angle': random.random() * 6.28, 'teinte': list(COULEUR_DES_TRACES[ESPECES[habitant['espece']]]),
+                   'rayon': 17.0 if habitant['etage'] == RARE else 26.0})
+
+
+def lire_le_bestiaire():
+    """Renvoie les espèces attrapées aujourd'hui. Le fichier ne garde qu'un jour : le lendemain, tout est à refaire."""
+    try:
+        with open(FICHIER_DU_BESTIAIRE, encoding='utf-8') as fichier:
+            contenu = json.load(fichier)
+    except (OSError, ValueError):
+        return set()
+    return set(contenu['especes']) if contenu.get('jour') == datetime.date.today().isoformat() else set()
+
+
+def inscrire_au_bestiaire(habitant):
+    espece = ESPECES[habitant['espece']]
+    if espece in bestiaire:
+        return
+    bestiaire.add(espece)
+    with open(FICHIER_DU_BESTIAIRE, 'w', encoding='utf-8') as fichier:
+        json.dump({'jour': datetime.date.today().isoformat(), 'especes': sorted(bestiaire)}, fichier)
+    # Sa silhouette s'allume au bord du sol, signalée par une petite onde
+    for monde, modele, x, y in places_du_bestiaire():
+        if modele['espece'] == espece and monde == habitant['monde']:
+            lancer_une_onde(x, y, 0.6)
+
+
+def places_du_bestiaire():
+    """Renvoie (monde, modèle, x, y) pour chaque grand animal, rangés en une ligne centrée en bas du sol."""
+    places = []
+    for monde, description in enumerate(MONDES):
+        modeles = [modele for etage in (RARE, LEGENDE) for modele in description['etages'][etage]]
+        for rang, modele in enumerate(modeles):
+            places.append((monde, modele, LARGEUR_SOL / 2 + (rang - (len(modeles) - 1) / 2) * 25, 12.0))
+    return places
+
+
+bestiaire = lire_le_bestiaire()
+
+
 def lancer_une_onde(x, y, force):
     if len(ondes) < PLACES_ONDES:
         ondes.append({'x': x, 'y': y, 'rayon': 4.0, 'force': force})
@@ -297,6 +398,9 @@ def attraper(habitant):
     habitant['eclat'] = 1.0
     journal.append((etat['temps'], ESPECES[habitant['espece']]))
     lancer_une_onde(habitant['x'], habitant['y'], (0.5, 1.0, 2.0)[habitant['etage']])
+    if habitant['etage'] != COMMUN:
+        planter_une_trace(habitant)
+        inscrire_au_bestiaire(habitant)
     if habitant['etage'] == COMMUN:
         etat['prises'] += 1 if etat['treve'] == 0 else 0
         if etat['etage'] == COMMUN and etat['prises'] >= PRISES_POUR_LE_RARE:
@@ -393,6 +497,10 @@ def reagir_aux_visiteurs(habitant):
             urgence = 1 - distance / DISTANCE_DE_FUITE
             consigne += ecart_vers(habitant, math.atan2(dy, dx)) * 0.12 * urgence
             habitant['elan'] = max(habitant['elan'], urgence)
+    for premier, second, force in filets:
+        if force > 0.3 and distance_au_fil(habitant['x'], habitant['y'], premier, second) < EPAISSEUR_DU_FILET + rayon_de_prise * 0.4:
+            attraper(habitant)
+            break
     return consigne
 
 
@@ -535,8 +643,20 @@ def ranger_les_donnees(presences):
     for rang, onde in enumerate(ondes[:PLACES_ONDES]):
         DONNEES[LIGNE_ONDE, rang] = (onde['x'], onde['y'], onde['rayon'], onde['force'])
     for rang, fleur in enumerate(fleurs[:PLACES_FLEURS]):
+        # Une trace pâlit avec le temps, de tout son éclat à un quart
+        eclat_restant = 0.25 + 0.75 * fleur['duree'] / DUREE_D_UNE_TRACE if fleur.get('trace') else 1.0
         DONNEES[LIGNE_FLEUR, rang] = (fleur['x'], fleur['y'], fleur['rayon'], fleur['angle'])
-        DONNEES[LIGNE_PETALES, rang] = (fleur['ouverture'], *fleur['teinte'])
+        DONNEES[LIGNE_PETALES, rang] = (fleur['ouverture'], *[valeur * eclat_restant for valeur in fleur['teinte']])
+    for rang, (premier, second, force) in enumerate(filets[:PLACES_FILETS]):
+        DONNEES[LIGNE_FILET, rang] = (premier['x'], premier['y'], second['x'], second['y'])
+        DONNEES[LIGNE_POSTURE, PREMIERE_PLACE_DU_BESTIAIRE + 20 + rang] = (force, 0, 0, 0)
+    for rang, (monde, modele, x, y) in enumerate(places_du_bestiaire()):
+        colonne = PREMIERE_PLACE_DU_BESTIAIRE + rang
+        # Une espèce pas encore attrapée aujourd'hui reste une silhouette à peine visible
+        eclat_de_la_silhouette = presences[monde] * (0.85 if modele['espece'] in bestiaire else 0.1)
+        DONNEES[LIGNE_PLACE, colonne] = (x, y, RAYON_DU_BESTIAIRE, 0.0)
+        DONNEES[LIGNE_POSTURE, colonne] = (etat['temps'] * 0.02, 0, 0, 0)
+        DONNEES[LIGNE_TEINTE, colonne] = (*[valeur * eclat_de_la_silhouette for valeur in MONDES[monde]['vivant']], ESPECES.index(modele['espece']))
 
 
 def onFrameStart(frame):
@@ -550,6 +670,7 @@ def onFrameStart(frame):
         promener_le_chasseur_fictif()
         visiteurs.append(chasseur)
     mesurer_l_affluence(int(tableau.par.value2.eval()))
+    tendre_les_filets()
     cultiver_le_jardin()
     mener_le_jeu()
     for rang, habitant in enumerate(list(habitants)):

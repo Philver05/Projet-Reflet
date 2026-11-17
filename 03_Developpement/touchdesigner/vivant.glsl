@@ -6,8 +6,10 @@
 uniform vec4 uTemps;
 out vec4 fragColor;
 
-const int PLACES_FAUNE = 34;
-const int PLACES_FLEURS = 14;
+// Les animaux vivants occupent les premières colonnes, les silhouettes du bestiaire les colonnes 40 à 50
+const int PLACES_FAUNE = 52;
+const int PLACES_FLEURS = 24;
+const int PLACES_FILETS = 8;
 const int PLACES_VISITEURS = 16;
 const int PLACES_ONDES = 8;
 const vec2 SOL = vec2(320.0, 180.0);
@@ -399,6 +401,21 @@ void main()
         float age = fract(uTemps.x * 0.5 + float(i) * 0.37);
         float onde = smoothstep(1.8, 0.0, abs(distance_au_repere - (6.5 + 18.0 * age))) * (1.0 - age);
         lumiere += eclat_du_repere * (0.9 * coeur + 0.45 * anneau + 0.3 * onde);
+    }
+
+    // Les filets : un fil de lumière tendu entre deux personnes proches, qui frémit légèrement
+    for (int i = 0; i < PLACES_FILETS; i++)
+    {
+        vec4 fil = texelFetch(sTD2DInputs[0], ivec2(i, 8), 0);
+        float force = texelFetch(sTD2DInputs[0], ivec2(60 + i, 1), 0).x;
+        if (force < 0.01) continue;
+        vec2 le_long = fil.zw - fil.xy;
+        float part = clamp(dot(sol - fil.xy, le_long) / dot(le_long, le_long), 0.0, 1.0);
+        vec2 travers = normalize(vec2(-le_long.y, le_long.x));
+        // Le fil se creuse au milieu et ondule, comme une corde tendue entre deux mains
+        float fleche = sin(part * 3.1416) * 2.5 * sin(uTemps.x * 2.3 + part * 9.0);
+        float ecart_au_fil = length(sol - (fil.xy + le_long * part + travers * fleche));
+        lumiere += eclat_du_repere * force * (0.9 * smoothstep(1.3, 0.0, ecart_au_fil) + 0.16 * smoothstep(7.0, 0.0, ecart_au_fil));
     }
 
     // Les ondes des prises : un anneau de lumière qui s'élargit sur le sol et pâlit

@@ -33,6 +33,18 @@ Un grand animal que personne n'attrape gagne le bord le plus proche et sort tout
 - **À la prise du rare**, une grande onde part du centre : la légende arrive.
 - **À la prise de la légende**, sept fleurs éclosent sur tout le sol pendant une dizaine de secondes. Ensuite le sol se repose trois quarts de minute, pendant lesquels les prises ne comptent pas.
 
+## Les trois échelles de temps
+
+Choisies par Philippe le 16 novembre sur la planche `recherches/gamification/planche-gamification.html`.
+
+| Échelle | Ce qui existait | Ce qui s'ajoute |
+|---|---|---|
+| La seconde | Pourchasser et attraper | **Le filet.** Chaque personne est reliée à sa voisine la plus proche par un fil de lumière, si elles sont à bonne distance. Le fil attrape les animaux qu'il touche. Seul, on joue déjà ; à deux, on a un pouvoir de plus. |
+| La visite | Le rare, la légende, la floraison | **Le jardin des prises.** Chaque grand animal attrapé laisse une fleur de sa couleur à l'endroit de la prise. Elle pâlit pendant quatre minutes. Le sol garde huit traces au plus. |
+| La journée | Rien | **Le bestiaire.** En bas du sol, les grands animaux du monde en cours sont rangés en silhouettes à peine visibles. Une espèce attrapée dans la journée s'allume. Le lendemain, tout est à refaire. |
+
+La capture `captures/filet-jardin-bestiaire-16-nov.jpg` montre les trois ensemble, avec des visiteurs fictifs.
+
 ## Ce qui est mesuré, et ce qui ne l'est pas
 
 Un chasseur fictif, qui marche vite et vise toujours le plus gros animal, boucle un cycle complet en 70 à 100 secondes. Il attrape son premier poisson en 4 à 20 secondes. Le script `pont/essai_du_jeu.py` refait cette mesure.

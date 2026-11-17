@@ -20,6 +20,18 @@ Au repos, le sol ne porte donc que six petits animaux. Les grands sont des évé
 
 Un grand animal que personne n'attrape gagne le bord le plus proche et sort tout à fait de l'image. Le suivant sera d'une autre espèce.
 
+## Les compagnons : un animal attrapé sert à quelque chose
+
+Demandé par Philippe le 16 novembre : un animal capturé ne doit pas disparaître inutilement.
+
+- **Un petit animal attrapé devient le compagnon** de celui qui l'a touché. Il tourne autour de son repère de lumière, d'une lumière plus vive et plus chaude que celle des animaux sauvages. Un autre, sauvage, entre pour le remplacer.
+- **Chaque personne peut avoir quatre compagnons.** Le quatrième fait venir l'animal rare. Le progrès de chacun se lit donc sur lui : on voit qui en a un, deux ou quatre.
+- **Quand le rare entre, les compagnons filent l'encercler.** Chacun lui ôte un sixième de sa vitesse : à quatre, il ne va plus qu'au tiers. Ce sont eux qui permettent de l'attraper.
+- **Leur travail fait, ils se dispersent en poussière** : quand le rare est attrapé, ou quand il repart.
+- **Une personne qui quitte le sol rend ses compagnons à l'état sauvage.**
+
+La règle « quatre communs attrapés font venir le rare » devient donc « quatre compagnons autour d'une même personne ». La capture `captures/compagnons-16-nov.jpg` montre les compagnons, l'encerclement d'un serpent de feu, puis la floraison.
+
 ## Ce qui rend la poursuite possible
 
 - **Les animaux vont plus vite qu'un marcheur**, mais ils s'essoufflent. Après quelques secondes de fuite, ils ralentissent et se laissent rattraper. Ils reprennent leur souffle dès qu'on les laisse.

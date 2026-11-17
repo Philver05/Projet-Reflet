@@ -3,7 +3,9 @@
 #
 # Le jeu : les animaux sont rares et fuient. On les attrape en les touchant.
 #   - Les communs (un petit banc) sont toujours là. Ils fuient vite, mais on les surprend.
-#   - Attraper PRISES_POUR_LE_RARE communs fait entrer un animal rare.
+#   - Un commun attrapé ne disparaît pas : il devient le compagnon de celui qui l'a touché et tourne autour de lui.
+#   - Quand une personne a PRISES_POUR_LE_RARE compagnons, un animal rare entre. Ses compagnons filent alors
+#     l'encercler et le ralentissent : ce sont eux qui permettent de l'attraper.
 #   - Attraper le rare fait entrer la légende, qui ne reste que DUREE_DE_LA_LEGENDE.
 #   - Attraper la légende déclenche la floraison du sol entier, puis tout recommence.
 # Trois ajouts donnent au jeu ses trois échelles de temps (04_Documentation/recherches/gamification/) :
@@ -205,7 +207,7 @@ chasseur = {'x': 160.0, 'y': 90.0, 'vx': 0.0, 'vy': 0.0, 'repos': 0, 'absence': 
 
 def promener_le_chasseur_fictif():
     """Un visiteur fictif qui court après l'animal visible le plus proche, pour essayer le jeu sans personne sous la Kinect."""
-    proies = [h for h in habitants if est_visible(h) and not h['pris']]
+    proies = [h for h in habitants if est_visible(h) and not h['pris'] and h['maitre'] is None]
     cible = chasseur.get('cible')
     # Comme une vraie personne, il vise le plus gros animal en vue et ne le lâche pas pendant vingt secondes
     if cible not in proies or etat['temps'] > chasseur.get('fin_de_poursuite', 0):
@@ -339,7 +341,7 @@ def faire_entrer(monde, etage, meneur=None):
         'x': x, 'y': y, 'cap': cap, 'virage': 0.0, 'nage': random.random() * 6.28, 'eclat': 0.0, 'elan': 0.0, 'effort': 0.8, 'vitesse': 0.0,
         'humeur': [random.random() * 6.28 for _ in range(4)], 'caps': [cap] * MEMOIRE, 'instant': 0,
         'taille': taille, 'allure': modele['allure'] * (0.85 + random.random() * 0.3), 'battement': modele['battement'],
-        'fuite': modele['fuite'], 'souffle': 1.0, 'vie': 0.0, 'pris': False, 'part': False, 'entree': 200}
+        'fuite': modele['fuite'], 'souffle': 1.0, 'maitre': None, 'vie': 0.0, 'pris': False, 'part': False, 'entree': 200}
     habitants.append(habitant)
     return habitant
 
@@ -347,7 +349,8 @@ def faire_entrer(monde, etage, meneur=None):
 def completer_les_communs():
     """Garde le banc de chaque monde au complet : un commun attrapé est remplacé par un autre, qui entre par un bord."""
     for monde, description in enumerate(MONDES):
-        banc = [h for h in habitants if h['monde'] == monde and h['etage'] == COMMUN and not h['pris']]
+        # Les compagnons ne font plus partie du banc : un commun adopté est remplacé par un autre, sauvage
+        banc = [h for h in habitants if h['monde'] == monde and h['etage'] == COMMUN and not h['pris'] and h['maitre'] is None]
         meneur = banc[0] if banc else None
         for membre in banc[1:]:
             membre['meneur'] = meneur
@@ -419,23 +422,48 @@ def lancer_une_onde(x, y, force):
         ondes.append({'x': x, 'y': y, 'rayon': 4.0, 'force': force})
 
 
-def attraper(habitant):
-    """Une personne vient de toucher l'animal : il éclate en poussière de lumière et le jeu avance d'un cran."""
-    habitant['pris'] = True
+def compagnons_de(personne):
+    return [h for h in habitants if h['maitre'] is personne and not h['pris']]
+
+
+def adopter(habitant, preneur):
+    """Le commun attrapé devient le compagnon de celui qui l'a touché. Le quatrième compagnon fait venir le rare."""
+    habitant['maitre'] = preneur
     habitant['eclat'] = 1.0
+    habitant['elan'] = 0.0
+    if len(compagnons_de(preneur)) >= PRISES_POUR_LE_RARE and etat['etage'] == COMMUN and etat['treve'] == 0:
+        appeler_le_rare()
+
+
+def liberer_l_escorte(monde):
+    """Le grand animal est pris ou reparti : les compagnons ont fait leur travail et se dispersent en poussière."""
+    for habitant in habitants:
+        if habitant['maitre'] is not None and habitant['monde'] == monde:
+            habitant['pris'] = True
+
+
+def attraper(habitant, preneur=None):
+    """Une personne vient de toucher l'animal. Un commun la suit désormais ; un grand animal éclate et le jeu avance."""
     journal.append((etat['temps'], ESPECES[habitant['espece']]))
     # Un éclat, et une note d'autant plus haute dans la gamme que l'animal est rare
     jouer('eclat')
     jouer_une_note((random.randrange(3), 3, 4)[habitant['etage']])
     lancer_une_onde(habitant['x'], habitant['y'], (0.5, 1.0, 2.0)[habitant['etage']])
-    if habitant['etage'] != COMMUN:
-        planter_une_trace(habitant)
-        inscrire_au_bestiaire(habitant)
     if habitant['etage'] == COMMUN:
-        etat['prises'] += 1 if etat['treve'] == 0 else 0
-        if etat['etage'] == COMMUN and etat['prises'] >= PRISES_POUR_LE_RARE:
-            appeler_le_rare()
-    elif habitant['etage'] == RARE:
+        etat['prises'] += 1
+        if preneur is not None and len(compagnons_de(preneur)) < PRISES_POUR_LE_RARE:
+            adopter(habitant, preneur)
+        else:
+            # Celui qui a déjà toute son escorte, ou une prise sans preneur : le commun éclate simplement
+            habitant['pris'] = True
+            habitant['eclat'] = 1.0
+        return
+    habitant['pris'] = True
+    habitant['eclat'] = 1.0
+    planter_une_trace(habitant)
+    inscrire_au_bestiaire(habitant)
+    liberer_l_escorte(habitant['monde'])
+    if habitant['etage'] == RARE:
         etat['etage'] = LEGENDE
         etat['legende_restante'] = DUREE_DE_LA_LEGENDE
         # Une grande onde part du centre : la légende arrive
@@ -492,10 +520,15 @@ def mener_le_jeu():
     if etat['etage'] == RARE:
         etat['rare_restant'] -= 1
         if etat['rare_restant'] <= 0:
-            # Le rare repart sans avoir été attrapé : il faudra deux prises de plus pour en revoir un
+            # Le rare repart sans avoir été attrapé, et l'escorte qui le tenait se disperse
             recommencer_le_jeu()
-            etat['prises'] = PRISES_POUR_LE_RARE - 2
+            for monde in range(len(MONDES)):
+                liberer_l_escorte(monde)
     etat['treve'] = max(0, etat['treve'] - 1)
+    # Un compagnon dont la personne a quitté le sol redevient sauvage
+    for habitant in habitants:
+        if habitant['maitre'] is not None and habitant['maitre'] not in visiteurs:
+            habitant['maitre'] = None
     if etat['etage'] == LEGENDE:
         etat['legende_restante'] -= 1
         if etat['legende_restante'] <= 0:
@@ -510,7 +543,7 @@ def ecart_vers(habitant, angle_vise):
 def reagir_aux_visiteurs(habitant):
     """Fuit quiconque approche, immobile ou non, en prenant de l'élan. Se fait attraper si on le touche."""
     consigne = 0.0
-    if habitant['pris'] or not est_visible(habitant):
+    if habitant['pris'] or habitant['maitre'] is not None or not est_visible(habitant):
         return consigne
     # Tant qu'il n'est pas tout à fait entré, il avance sans voir personne et on ne peut pas l'attraper :
     # s'il fuyait déjà, il resterait collé au bord par lequel il arrive
@@ -523,7 +556,7 @@ def reagir_aux_visiteurs(habitant):
         dx, dy = habitant['x'] - visiteur['x'], habitant['y'] - visiteur['y']
         distance = math.hypot(dx, dy)
         if prenable and distance < rayon_de_prise:
-            attraper(habitant)
+            attraper(habitant, visiteur)
             return consigne
         if distance < DISTANCE_DE_FUITE:
             urgence = 1 - distance / DISTANCE_DE_FUITE
@@ -531,7 +564,8 @@ def reagir_aux_visiteurs(habitant):
             habitant['elan'] = max(habitant['elan'], urgence)
     for premier, second, force in filets:
         if force > 0.3 and distance_au_fil(habitant['x'], habitant['y'], premier, second) < EPAISSEUR_DU_FILET + rayon_de_prise * 0.4:
-            attraper(habitant)
+            # La prise revient à celui des deux qui est le plus près de l'animal
+            attraper(habitant, min((premier, second), key=lambda p: math.hypot(p['x'] - habitant['x'], p['y'] - habitant['y'])))
             break
     return consigne
 
@@ -555,7 +589,7 @@ def eviter_les_autres(habitant):
     """Chacun garde sa place : deux animaux du même monde ne se chevauchent pas."""
     consigne = 0.0
     for autre in habitants:
-        if autre is habitant or autre['monde'] != habitant['monde'] or autre['pris']:
+        if autre is habitant or autre['monde'] != habitant['monde'] or autre['pris'] or autre['maitre'] is not None:
             continue
         dx, dy = habitant['x'] - autre['x'], habitant['y'] - autre['y']
         distance = math.hypot(dx, dy) + 0.001
@@ -595,7 +629,49 @@ def choisir_l_effort(habitant):
     return borner(0.15 + 0.6 * envie ** 3 + habitant['elan'] + 0.5 * habitant['eclat'])
 
 
+def proie_de_l_escorte(habitant):
+    """Le grand animal rare que les compagnons doivent encercler, s'il y en a un en vue dans leur monde."""
+    for autre in habitants:
+        if autre['etage'] == RARE and autre['monde'] == habitant['monde'] and est_visible(autre) and not autre['pris'] and not autre['part']:
+            return autre
+    return None
+
+
+def escorter(habitant):
+    """Un compagnon tourne autour de sa personne. Dès qu'un rare est en vue, il file l'encercler pour le ralentir."""
+    maitre = habitant['maitre']
+    suite = compagnons_de(maitre)
+    proie = proie_de_l_escorte(habitant)
+    centre_x, centre_y, rayon = (proie['x'], proie['y'], proie['taille'] / 8 * 0.7) if proie else (maitre['x'], maitre['y'], 19.0)
+    angle = etat['temps'] * 0.025 + suite.index(habitant) * 2 * math.pi / len(suite)
+    dx = centre_x + rayon * math.cos(angle) - habitant['x']
+    dy = centre_y + rayon * math.sin(angle) - habitant['y']
+    # Il rejoint sa place d'un mouvement souple, plus vif quand il est loin
+    pas = min(3.2, 0.12 * math.hypot(dx, dy) + 0.2)
+    distance = math.hypot(dx, dy) + 0.001
+    habitant['x'] += dx / distance * min(pas, distance)
+    habitant['y'] += dy / distance * min(pas, distance)
+    habitant['cap'] += ecart_vers(habitant, math.atan2(dy, dx) if distance > 3 else angle + math.pi / 2) * 0.25
+    habitant['instant'] = (habitant['instant'] + 1) % MEMOIRE
+    habitant['caps'][habitant['instant']] = habitant['cap']
+    habitant['vitesse'] = max(pas, 0.3)
+    habitant['effort'] = 0.7
+    habitant['nage'] += habitant['battement'] * 1.8
+    habitant['eclat'] *= 0.94
+    habitant['vie'] = max(habitant['vie'], 0.6)
+
+
+def escorte_autour(habitant):
+    """Compte les compagnons qui encerclent ce grand animal."""
+    portee = habitant['taille'] / 8 + 14
+    return sum(1 for h in habitants if h['maitre'] is not None and not h['pris'] and h['monde'] == habitant['monde']
+               and math.hypot(h['x'] - habitant['x'], h['y'] - habitant['y']) < portee)
+
+
 def vivre(habitant, rang):
+    if habitant['maitre'] is not None and not habitant['pris']:
+        escorter(habitant)
+        return
     marge = min(45.0, 12 + habitant['taille'] * 0.07)
     consigne = flaner(habitant) + reagir_aux_visiteurs(habitant) + suivre_le_groupe(habitant) + eviter_les_autres(habitant)
     dehors = (habitant['x'] < marge or habitant['x'] > LARGEUR_SOL - marge
@@ -628,6 +704,9 @@ def vivre(habitant, rang):
     else:
         habitant['souffle'] = min(1.0, habitant['souffle'] + REPRISE_DU_SOUFFLE)
     visee = habitant['allure'] * (0.55 + 1.1 * habitant['effort']) + habitant['fuite'] * habitant['elan'] * (0.25 + 0.75 * habitant['souffle'])
+    if habitant['etage'] == RARE:
+        # Chaque compagnon qui l'encercle lui ôte un sixième de sa vitesse : à quatre, il ne va plus qu'au tiers
+        visee *= max(0.33, 1 - escorte_autour(habitant) / 6)
     if habitant['pris']:
         visee = 0.0
     habitant['vitesse'] += (visee - habitant['vitesse']) * (0.08 if visee > habitant['vitesse'] else 0.015)
@@ -667,7 +746,9 @@ def ranger_les_donnees(presences):
         # Le rayon du dessin vaut un huitième de la taille de la maquette, qui était en pixels d'un écran de 1280
         DONNEES[LIGNE_PLACE, rang] = (habitant['x'], habitant['y'], habitant['taille'] / 8, habitant['cap'])
         DONNEES[LIGNE_POSTURE, rang] = (habitant['nage'], min(habitant['eclat'], 1.0), avant, arriere)
-        DONNEES[LIGNE_TEINTE, rang] = (*[valeur * presence for valeur in habitant['teinte']], habitant['espece'])
+        # Un compagnon se reconnaît à sa lumière plus vive et plus chaude que celle des animaux sauvages
+        teinte = [valeur * 1.2 + 0.45 for valeur in habitant['teinte']] if habitant['maitre'] is not None else habitant['teinte']
+        DONNEES[LIGNE_TEINTE, rang] = (*[valeur * presence for valeur in teinte], habitant['espece'])
         DONNEES[LIGNE_EFFORT, rang] = (habitant['effort'], 0, 0, 0)
     for rang, visiteur in enumerate(visiteurs[:PLACES_VISITEURS]):
         # Le troisième nombre vaut 1 quand la place est occupée

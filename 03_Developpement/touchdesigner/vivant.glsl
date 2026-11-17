@@ -6,7 +6,7 @@
 uniform vec4 uTemps;
 out vec4 fragColor;
 
-// Les animaux vivants occupent les premières colonnes, les silhouettes du bestiaire les colonnes 40 à 50
+// Nombres de places au plus. Le meneur écrit dans la colonne 63 combien sont vraiment occupées
 const int PLACES_FAUNE = 52;
 const int PLACES_FLEURS = 24;
 const int PLACES_FILETS = 8;
@@ -359,8 +359,14 @@ void main()
     vec2 sol = vUV.st * SOL;
     vec3 lumiere = vec3(0.0);
     float opacite = 0.0;
+    vec4 comptes = texelFetch(sTD2DInputs[0], ivec2(63, 0), 0);
+    int nombre_faune = min(int(comptes.x + 0.5), PLACES_FAUNE);
+    int nombre_fleurs = min(int(comptes.y + 0.5), PLACES_FLEURS);
+    int nombre_visiteurs = min(int(comptes.z + 0.5), PLACES_VISITEURS);
+    int nombre_filets = min(int(comptes.w + 0.5), PLACES_FILETS);
+    int nombre_ondes = min(int(texelFetch(sTD2DInputs[0], ivec2(63, 1), 0).x + 0.5), PLACES_ONDES);
 
-    for (int i = 0; i < PLACES_FAUNE; i++)
+    for (int i = 0; i < nombre_faune; i++)
     {
         vec4 place = texelFetch(sTD2DInputs[0], ivec2(i, 0), 0);
         vec2 ecart = sol - place.xy;
@@ -378,7 +384,7 @@ void main()
         lumiere += dessiner_l_animal(int(couleur.a + 0.5), placer(ecart, place.w, place.z * 0.85));
     }
 
-    for (int i = 0; i < PLACES_FLEURS; i++)
+    for (int i = 0; i < nombre_fleurs; i++)
     {
         vec4 place = texelFetch(sTD2DInputs[0], ivec2(i, 3), 0);
         vec2 ecart = sol - place.xy;
@@ -391,7 +397,7 @@ void main()
 
     // Le repère de chaque personne : un point de lumière et une onde qui s'en écarte, ajoutés sans rien cacher
     vec3 eclat_du_repere = mix(vec3(0.6, 0.95, 1.0), vec3(1.0, 0.8, 0.3), smoothstep(0.0, 1.0, uTemps.y));
-    for (int i = 0; i < PLACES_VISITEURS; i++)
+    for (int i = 0; i < nombre_visiteurs; i++)
     {
         vec4 visiteur = texelFetch(sTD2DInputs[0], ivec2(i, 6), 0);
         float distance_au_repere = length(sol - visiteur.xy);
@@ -404,10 +410,10 @@ void main()
     }
 
     // Les filets : un fil de lumière tendu entre deux personnes proches, qui frémit légèrement
-    for (int i = 0; i < PLACES_FILETS; i++)
+    for (int i = 0; i < nombre_filets; i++)
     {
         vec4 fil = texelFetch(sTD2DInputs[0], ivec2(i, 8), 0);
-        float force = texelFetch(sTD2DInputs[0], ivec2(60 + i, 1), 0).x;
+        float force = texelFetch(sTD2DInputs[0], ivec2(55 + i, 1), 0).x;
         if (force < 0.01) continue;
         vec2 le_long = fil.zw - fil.xy;
         float part = clamp(dot(sol - fil.xy, le_long) / dot(le_long, le_long), 0.0, 1.0);
@@ -419,7 +425,7 @@ void main()
     }
 
     // Les ondes des prises : un anneau de lumière qui s'élargit sur le sol et pâlit
-    for (int i = 0; i < PLACES_ONDES; i++)
+    for (int i = 0; i < nombre_ondes; i++)
     {
         vec4 onde = texelFetch(sTD2DInputs[0], ivec2(i, 7), 0);
         if (onde.w < 0.01) continue;

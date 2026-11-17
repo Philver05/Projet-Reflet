@@ -118,7 +118,9 @@ float fond_du_courant(vec2 uv, float temps)
     vec2 sol = vec2(uv.x / {PROPORTION}, uv.y);
     // La pente de cette fonction, tournée d'un quart de tour, donne la vitesse : ici une dérive dans le sens `angle`
     float derive = dot(sol, vec2(-sin(angle), cos(angle)));
-    float meandre = sin(sol.x * 5.0 + temps * 0.05) * cos(sol.y * 4.0 - temps * 0.04) + 0.6 * sin(sol.x * 11.0 - sol.y * 7.0 + temps * 0.07);
+    // Les méandres font un nombre entier de tours d'un bord à l'autre de l'image. Sinon la vitesse ne se raccorde pas
+    // là où les grains passent d'un bord au bord opposé, et il se forme de grandes bandes claires et sombres
+    float meandre = sin(uv.x * 6.2832 + temps * 0.05) * cos(uv.y * 6.2832 - temps * 0.04) + 0.6 * sin(uv.x * 12.5664 - uv.y * 6.2832 + temps * 0.07);
     return derive + {float(MEANDRE)} * meandre;
 }}
 '''

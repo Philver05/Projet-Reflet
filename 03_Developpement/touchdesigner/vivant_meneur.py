@@ -105,7 +105,8 @@ TRACES_MAX = 8
 # Le bestiaire : une rangée de silhouettes en bas du sol. Ce qui a été attrapé dans la journée est gardé sur le disque
 FICHIER_DU_BESTIAIRE = project.folder + '/pont/bestiaire.json'
 RAYON_DU_BESTIAIRE = 9.0
-PREMIERE_PLACE_DU_BESTIAIRE = 40
+# Colonne où le meneur écrit combien de places sont occupées : le shader ne parcourt que celles-là
+COLONNE_DES_COMPTES = 63
 
 # Une ligne par sorte de donnée, une colonne par animal ou par fleur
 LIGNE_PLACE, LIGNE_POSTURE, LIGNE_TEINTE, LIGNE_FLEUR, LIGNE_PETALES, LIGNE_EFFORT, LIGNE_VISITEUR, LIGNE_ONDE, LIGNE_FILET = range(9)
@@ -649,14 +650,23 @@ def ranger_les_donnees(presences):
         DONNEES[LIGNE_PETALES, rang] = (fleur['ouverture'], *[valeur * eclat_restant for valeur in fleur['teinte']])
     for rang, (premier, second, force) in enumerate(filets[:PLACES_FILETS]):
         DONNEES[LIGNE_FILET, rang] = (premier['x'], premier['y'], second['x'], second['y'])
-        DONNEES[LIGNE_POSTURE, PREMIERE_PLACE_DU_BESTIAIRE + 20 + rang] = (force, 0, 0, 0)
+        DONNEES[LIGNE_POSTURE, 55 + rang] = (force, 0, 0, 0)
     for rang, (monde, modele, x, y) in enumerate(places_du_bestiaire()):
-        colonne = PREMIERE_PLACE_DU_BESTIAIRE + rang
+        # Les silhouettes suivent les animaux vivants dans les mêmes lignes
+        colonne = min(len(habitants), PLACES_FAUNE) + rang
         # Une espèce pas encore attrapée aujourd'hui reste une silhouette à peine visible
-        eclat_de_la_silhouette = presences[monde] * (0.85 if modele['espece'] in bestiaire else 0.1)
+        eclat_de_la_silhouette = presences[monde] * (0.85 if modele['espece'] in bestiaire else 0.16)
         DONNEES[LIGNE_PLACE, colonne] = (x, y, RAYON_DU_BESTIAIRE, 0.0)
         DONNEES[LIGNE_POSTURE, colonne] = (etat['temps'] * 0.02, 0, 0, 0)
         DONNEES[LIGNE_TEINTE, colonne] = (*[valeur * eclat_de_la_silhouette for valeur in MONDES[monde]['vivant']], ESPECES.index(modele['espece']))
+
+
+def compter_les_places():
+    """Dit au shader combien de colonnes lire dans chaque ligne. Parcourir toutes les places à chaque pixel coûtait
+    une centaine de lectures par pixel, pour une trentaine d'utiles."""
+    faune = min(len(habitants), PLACES_FAUNE) + len(places_du_bestiaire())
+    DONNEES[LIGNE_PLACE, COLONNE_DES_COMPTES] = (faune, min(len(fleurs), PLACES_FLEURS), min(len(visiteurs), PLACES_VISITEURS), min(len(filets), PLACES_FILETS))
+    DONNEES[LIGNE_POSTURE, COLONNE_DES_COMPTES] = (min(len(ondes), PLACES_ONDES), 0, 0, 0)
 
 
 def onFrameStart(frame):
@@ -676,6 +686,7 @@ def onFrameStart(frame):
     for rang, habitant in enumerate(list(habitants)):
         vivre(habitant, rang)
     ranger_les_donnees(etat['presences'])
+    compter_les_places()
     tableau.par.value0 = etat['chaleur']
     tableau.par.value1 = len(visiteurs)
     op('sc_donnees').cook(force=True)

@@ -95,6 +95,8 @@ fleurs = []
 habitants = []
 # Les ondes de lumière qui s'élargissent sur le sol à chaque prise
 ondes = []
+# La liste des prises (image, espèce), pour relire une partie après coup
+journal = []
 etat = {'chaleur': 0.0, 'temps': 0, 'etage': COMMUN, 'prises': 0, 'legende_restante': 0, 'rare_restant': 0, 'treve': 0,
         'avant_passage': 60 * 30, 'derniers': {}, 'presences': (1.0, 0.0)}
 
@@ -293,6 +295,7 @@ def attraper(habitant):
     """Une personne vient de toucher l'animal : il éclate en poussière de lumière et le jeu avance d'un cran."""
     habitant['pris'] = True
     habitant['eclat'] = 1.0
+    journal.append((etat['temps'], ESPECES[habitant['espece']]))
     lancer_une_onde(habitant['x'], habitant['y'], (0.5, 1.0, 2.0)[habitant['etage']])
     if habitant['etage'] == COMMUN:
         etat['prises'] += 1 if etat['treve'] == 0 else 0

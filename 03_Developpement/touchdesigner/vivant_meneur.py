@@ -6,7 +6,8 @@
 #   - Un commun attrapé ne disparaît pas : il devient le compagnon de celui qui l'a touché et tourne autour de lui.
 #   - Quand une personne a PRISES_POUR_LE_RARE compagnons, un animal rare entre. Ses compagnons filent alors
 #     l'encercler et le ralentissent : ce sont eux qui permettent de l'attraper.
-#   - Attraper le rare fait entrer la légende, qui ne reste que DUREE_DE_LA_LEGENDE.
+#   - Un rare attrapé laisse une fleur. Cette fleur attire les communs, et FLEURS_POUR_LA_LEGENDE fleurs réunies
+#     sur le sol font entrer la légende, qui ne reste que DUREE_DE_LA_LEGENDE.
 #   - Attraper la légende déclenche la floraison du sol entier, puis tout recommence.
 # Trois ajouts donnent au jeu ses trois échelles de temps (04_Documentation/recherches/gamification/) :
 #   - le filet (la seconde) : deux personnes proches sont reliées par un fil de lumière qui attrape les animaux ;
@@ -101,7 +102,11 @@ EPAISSEUR_DU_FILET = 5.0
 COULEUR_DES_TRACES = {'raie': (0.45, 0.8, 1.2), 'tortue': (0.4, 1.1, 0.7), 'meduse': (1.0, 0.5, 1.1), 'requin': (0.7, 0.8, 1.0),
                       'baleine': (0.5, 1.0, 1.3), 'pieuvre': (1.1, 0.45, 0.6), 'salamandre': (1.2, 0.6, 0.15),
                       'serpent': (1.2, 0.35, 0.1), 'scarabee': (1.1, 0.8, 0.2), 'phenix': (1.3, 0.7, 0.2), 'dragon': (1.2, 0.3, 0.3)}
-DUREE_D_UNE_TRACE = 60 * 240
+DUREE_D_UNE_TRACE = 60 * 360
+# Une fleur de prise sert à deux choses : elle attire les communs dans ce rayon (on sait où les trouver),
+# et il en faut ce nombre en même temps sur le sol pour faire venir la légende
+ATTRAIT_D_UNE_FLEUR = 130.0
+FLEURS_POUR_LA_LEGENDE = 3
 TRACES_MAX = 8
 
 # Le bestiaire : une rangée de silhouettes en bas du sol. Ce qui a été attrapé dans la journée est gardé sur le disque
@@ -464,16 +469,46 @@ def attraper(habitant, preneur=None):
     inscrire_au_bestiaire(habitant)
     liberer_l_escorte(habitant['monde'])
     if habitant['etage'] == RARE:
-        etat['etage'] = LEGENDE
-        etat['legende_restante'] = DUREE_DE_LA_LEGENDE
-        # Une grande onde part du centre : la légende arrive
-        lancer_une_onde(LARGEUR_SOL / 2, HAUTEUR_SOL / 2, 2.0)
-        jouer('appel_legende_' + monde_sonore())
-        faire_entrer_l_etage(LEGENDE)
+        recommencer_le_jeu()
+        if len(fleurs_de_prise()) >= FLEURS_POUR_LA_LEGENDE:
+            appeler_la_legende()
     else:
+        # La légende est prise : les fleurs qui l'avaient appelée se fondent dans la floraison du sol entier
+        for fleur in fleurs_de_prise():
+            fleur['duree'] = min(fleur['duree'], DUREE_DE_LA_FLORAISON)
         faire_fleurir_le_sol()
         recommencer_le_jeu()
         etat['treve'] = TREVE_APRES_LA_LEGENDE
+
+
+def fleurs_de_prise():
+    return [fleur for fleur in fleurs if fleur.get('trace') and fleur['tenue']]
+
+
+def appeler_la_legende():
+    """Assez de fleurs de prise sont réunies : chacune lance une onde, et la légende entre."""
+    etat['etage'] = LEGENDE
+    etat['legende_restante'] = DUREE_DE_LA_LEGENDE
+    for fleur in fleurs_de_prise():
+        lancer_une_onde(fleur['x'], fleur['y'], 1.4)
+    jouer('appel_legende_' + monde_sonore())
+    faire_entrer_l_etage(LEGENDE)
+
+
+def aller_vers_une_fleur(habitant):
+    """Un commun tranquille se laisse attirer par la fleur de prise la plus proche et vient tourner autour."""
+    if habitant['etage'] != COMMUN or habitant['elan'] > 0.1:
+        return 0.0
+    proche = min(fleurs_de_prise(), key=lambda f: math.hypot(f['x'] - habitant['x'], f['y'] - habitant['y']), default=None)
+    if proche is None:
+        return 0.0
+    dx, dy = proche['x'] - habitant['x'], proche['y'] - habitant['y']
+    distance = math.hypot(dx, dy)
+    if distance > ATTRAIT_D_UNE_FLEUR:
+        return 0.0
+    # De loin il vient droit dessus, de près il tourne autour au lieu de se poser dessus
+    vise = math.atan2(dy, dx) + (1.3 if distance < proche['rayon'] * 1.4 else 0.0)
+    return ecart_vers(habitant, vise) * 0.035
 
 
 def appeler_le_rare():
@@ -532,6 +567,9 @@ def mener_le_jeu():
     if etat['etage'] == LEGENDE:
         etat['legende_restante'] -= 1
         if etat['legende_restante'] <= 0:
+            # La légende repart : les fleurs qui l'avaient appelée ont servi, elles se referment
+            for fleur in fleurs_de_prise():
+                fleur['duree'] = min(fleur['duree'], 120)
             recommencer_le_jeu()
     completer_les_communs()
 
@@ -673,7 +711,8 @@ def vivre(habitant, rang):
         escorter(habitant)
         return
     marge = min(45.0, 12 + habitant['taille'] * 0.07)
-    consigne = flaner(habitant) + reagir_aux_visiteurs(habitant) + suivre_le_groupe(habitant) + eviter_les_autres(habitant)
+    consigne = (flaner(habitant) + reagir_aux_visiteurs(habitant) + suivre_le_groupe(habitant) + eviter_les_autres(habitant)
+                + aller_vers_une_fleur(habitant))
     dehors = (habitant['x'] < marge or habitant['x'] > LARGEUR_SOL - marge
               or habitant['y'] < marge or habitant['y'] > HAUTEUR_SOL - marge)
     en_fuite = habitant['elan'] > 0.15

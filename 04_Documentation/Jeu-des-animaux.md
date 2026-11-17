@@ -14,7 +14,7 @@ Il n'y a rien à expliquer au public. Une personne entre, voit quelques poissons
 |---|---|---|---|
 | Les communs | 6 poissons | 6 papillons de braise | Toujours. Un commun attrapé est remplacé par un autre, qui entre par un bord. |
 | Le rare | Raie, tortue, méduse ou requin | Salamandre, serpent de feu ou scarabée | Après 4 communs attrapés, ou de lui-même toutes les 45 à 80 secondes. Il reste 40 secondes, puis sort du sol. |
-| La légende | Baleine ou pieuvre | Phénix ou dragon | Après la prise du rare. Elle repart au bout d'une minute si personne ne l'attrape. |
+| La légende | Baleine ou pieuvre | Phénix ou dragon | Quand trois fleurs de prise sont réunies sur le sol. Elle repart au bout d'une minute si personne ne l'attrape. |
 
 Au repos, le sol ne porte donc que six petits animaux. Les grands sont des événements : un seul à la fois, jamais deux fois la même espèce de suite. Les espèces sont tirées comme d'un sac, toutes passent avant qu'une seule ne revienne. La planche `captures/especes-des-deux-mondes-16-nov.jpg` les montre toutes.
 
@@ -31,6 +31,16 @@ Demandé par Philippe le 16 novembre : un animal capturé ne doit pas disparaît
 - **Une personne qui quitte le sol rend ses compagnons à l'état sauvage.**
 
 La règle « quatre communs attrapés font venir le rare » devient donc « quatre compagnons autour d'une même personne ». La capture `captures/compagnons-16-nov.jpg` montre les compagnons, l'encerclement d'un serpent de feu, puis la floraison.
+
+## Les fleurs de prise : ce qu'elles apportent
+
+Demandé par Philippe le 16 novembre : la fleur laissée par un animal attrapé restait là sans rien apporter.
+
+- **Elle attire les petits animaux.** Les communs tranquilles viennent tourner autour de la fleur de prise la plus proche. On sait donc où les trouver, et on peut les y attendre.
+- **Trois fleurs réunies font venir la légende.** Chaque rare attrapé laisse une fleur, qui dure six minutes. Quand il y en a trois en même temps sur le sol, chacune lance une onde et la légende entre. Le sol montre ainsi où en est la partie : une fleur, deux fleurs, puis l'événement.
+- **Elles se fondent dans la floraison** quand la légende est attrapée, et se referment si elle repart.
+
+L'ancienne règle, « attraper le rare fait entrer la légende », est remplacée. La légende devient plus rare, et elle se mérite à plusieurs prises. La capture `captures/fleurs-de-prise-utiles-16-nov.jpg` montre les papillons rassemblés autour d'une fleur.
 
 ## Ce qui rend la poursuite possible
 

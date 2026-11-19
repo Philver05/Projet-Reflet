@@ -47,6 +47,13 @@ PLACES_FLEURS = 24
 RAYON_FLEUR_MIN, RAYON_FLEUR_MAX = 34.0, 48.0
 ATTENTE_AVANT_FLEUR = 45
 RAYON_FLEUR_AU_MUR = (17.0, 24.0)
+# Au mur, pas de fleur : celui qui reste immobile se couvre de corail (dessiné par sc_scene) et les petits
+# poissons viennent à lui. Deux gestes opposés : poursuivre pour attraper, ou attendre pour apprivoiser
+IMAGES_POUR_ETRE_CALME = 90       # une seconde et demie sans bouger
+IMAGES_DE_SURSAUT = 30            # après un geste brusque, on ne peut rien attraper pendant ce temps
+ATTRAIT_DU_CORAIL = 150.0         # distance jusqu'où un poisson est attiré par quelqu'un d'immobile
+DISTANCE_AU_CORAIL = 14.0         # il s'arrête à cette distance du bord du corps, ou vient dans la main tendue
+IMAGES_POUR_APPRIVOISER = 300     # cinq secondes près de quelqu'un de calme : le poisson devient son compagnon
 PETALE_EAU, PETALE_LAVE = (1.0, 0.25, 0.55), (1.0, 0.75, 0.2)
 
 # Faune
@@ -261,9 +268,13 @@ def compter_le_repos(visiteur):
     """Compte les images passées près de l'ancre. S'en éloigner déplace l'ancre et remet le compte à zéro."""
     if math.hypot(visiteur['x'] - visiteur['ancre'][0], visiteur['y'] - visiteur['ancre'][1]) > RAYON_D_ARRET:
         visiteur['ancre'] = (visiteur['x'], visiteur['y'])
+        if visiteur['repos'] > IMAGES_POUR_ETRE_CALME:
+            # Celui qui se remet à bouger fait sursauter les poissons venus près de lui : ils ont un instant pour fuir
+            visiteur['sursaut'] = IMAGES_DE_SURSAUT
         visiteur['repos'] = 0
     else:
         visiteur['repos'] += 1
+    visiteur['sursaut'] = max(0, visiteur.get('sursaut', 0) - 1)
 
 
 chasseur = {'x': 160.0, 'y': 90.0, 'vx': 0.0, 'vy': 0.0, 'repos': 0, 'absence': 0, 'vu': True, 'ancre': (160.0, 90.0)}
@@ -371,7 +382,7 @@ def cultiver_le_jardin():
     for visiteur in visiteurs:
         deja_fleuri = any(fleur['tenue'] and fleur['hote'] is visiteur for fleur in fleurs)
         # Au mur, la fleur ne vient que dans une main tendue et tenue un instant
-        main_offerte = visiteur.get('tendue', 0) >= 25 if MUR[0] else True
+        main_offerte = not MUR[0]
         if visiteur['repos'] > ATTENTE_AVANT_FLEUR and main_offerte and not deja_fleuri and len(fleurs) < PLACES_FLEURS - FLEURS_DE_LA_FLORAISON:
             faire_pousser(visiteur)
     for fleur in fleurs:
@@ -648,6 +659,52 @@ def ecart_vers(habitant, angle_vise):
     return math.atan2(math.sin(angle_vise - habitant['cap']), math.cos(angle_vise - habitant['cap']))
 
 
+def reagir_au_mur(habitant, rayon_de_prise, distance_de_fuite):
+    """Au mur, l'animal réagit à la silhouette entière. Renvoie le virage voulu, ou None s'il vient d'être attrapé."""
+    proche = min(visiteurs, key=lambda v: math.hypot(v['x'] - habitant['x'], v['y'] - habitant['y']))
+    calme = proche['repos'] > IMAGES_POUR_ETRE_CALME
+    if not calme and proche.get('sursaut', 0) == 0 and touche_le_corps(habitant['x'], habitant['y'], rayon_de_prise):
+        # On attrape avec n'importe quelle partie de sa silhouette, mais seulement en mouvement
+        attraper(habitant, proche)
+        return None
+    if ELOIGNEMENT[0] is None:
+        return 0.0
+    eloignement, pente_y, pente_x = ELOIGNEMENT[0]
+    hauteur, largeur = eloignement.shape
+    colonne = min(largeur - 1, max(0, int(habitant['x'] / LARGEUR_SOL * largeur)))
+    ligne = min(hauteur - 1, max(0, int(habitant['y'] / HAUTEUR_SOL * hauteur)))
+    distance = float(eloignement[ligne, colonne]) * LARGEUR_SOL / largeur
+    vers_le_large = math.atan2(float(pente_y[ligne, colonne]), float(pente_x[ligne, colonne]))
+    if calme and habitant['etage'] == COMMUN:
+        # Quelqu'un d'immobile est un récif : les petits poissons viennent à sa main tendue, sinon au bord de son corps
+        main = proche.get('main') if proche.get('tendue', 0) >= 25 else None
+        if main is not None:
+            ecart = math.hypot(main[0] - habitant['x'], main[1] - habitant['y'])
+            pres = ecart < 26
+            consigne = ecart_vers(habitant, math.atan2(main[1] - habitant['y'], main[0] - habitant['x'])) * (0.02 if pres else 0.07)
+        elif distance < ATTRAIT_DU_CORAIL:
+            pres = distance < DISTANCE_AU_CORAIL + 12
+            if distance < DISTANCE_AU_CORAIL:
+                consigne = ecart_vers(habitant, vers_le_large) * 0.08
+            else:
+                consigne = ecart_vers(habitant, vers_le_large + math.pi) * 0.06
+        else:
+            return 0.0
+        habitant['confiance'] = habitant.get('confiance', 0) + 1 if pres else max(0, habitant.get('confiance', 0) - 2)
+        if habitant['confiance'] > IMAGES_POUR_APPRIVOISER and len(compagnons_de(proche)) < PRISES_POUR_LE_RARE:
+            habitant['confiance'] = 0
+            jouer_une_note()
+            lancer_une_onde(habitant['x'], habitant['y'], 0.6)
+            adopter(habitant, proche)
+        return consigne
+    habitant['confiance'] = 0
+    if distance < distance_de_fuite:
+        urgence = max(1 - distance / distance_de_fuite, 1.0 if proche.get('sursaut', 0) > 0 and distance < 45 else 0.0)
+        habitant['elan'] = max(habitant['elan'], urgence)
+        return ecart_vers(habitant, vers_le_large) * 0.12 * urgence
+    return 0.0
+
+
 def reagir_aux_visiteurs(habitant):
     """Fuit quiconque approche, immobile ou non, en prenant de l'élan. Se fait attraper si on le touche."""
     consigne = 0.0
@@ -661,20 +718,11 @@ def reagir_aux_visiteurs(habitant):
     # On touche un animal en entrant dans le cœur de son corps, à peu près la moitié de ce qu'on en voit
     rayon_de_prise = max(10.0, habitant['taille'] / 8 * 0.3)
     distance_de_fuite = DISTANCE_DE_FUITE_AU_MUR if MUR[0] else DISTANCE_DE_FUITE
-    if MUR[0] and visiteurs and touche_le_corps(habitant['x'], habitant['y'], rayon_de_prise):
-        # Au mur, on attrape avec n'importe quelle partie de sa silhouette. La prise revient au plus proche
-        attraper(habitant, min(visiteurs, key=lambda v: math.hypot(v['x'] - habitant['x'], v['y'] - habitant['y'])))
-        return consigne
-    if MUR[0] and ELOIGNEMENT[0] is not None:
-        eloignement, pente_y, pente_x = ELOIGNEMENT[0]
-        hauteur, largeur = eloignement.shape
-        colonne = min(largeur - 1, max(0, int(habitant['x'] / LARGEUR_SOL * largeur)))
-        ligne = min(hauteur - 1, max(0, int(habitant['y'] / HAUTEUR_SOL * hauteur)))
-        distance = float(eloignement[ligne, colonne]) * LARGEUR_SOL / largeur
-        if visiteurs and distance < distance_de_fuite:
-            urgence = 1 - distance / distance_de_fuite
-            consigne += ecart_vers(habitant, math.atan2(float(pente_y[ligne, colonne]), float(pente_x[ligne, colonne]))) * 0.12 * urgence
-            habitant['elan'] = max(habitant['elan'], urgence)
+    if MUR[0] and visiteurs:
+        consigne_du_mur = reagir_au_mur(habitant, rayon_de_prise, distance_de_fuite)
+        if consigne_du_mur is None:
+            return consigne
+        consigne += consigne_du_mur
     for visiteur in [] if MUR[0] else visiteurs:
         dx, dy = habitant['x'] - visiteur['x'], habitant['y'] - visiteur['y']
         distance = math.hypot(dx, dy)

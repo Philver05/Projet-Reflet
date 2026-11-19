@@ -55,9 +55,11 @@ MEMOIRE = 300
 DISTANCE_DE_FUITE = 115.0
 # Au mur, une personne debout occupe presque toute la hauteur : les animaux la laissent approcher de plus près,
 # sinon aucune main ne les atteindrait
-DISTANCE_DE_FUITE_AU_MUR = 50.0
+DISTANCE_DE_FUITE_AU_MUR = 80.0
 # Le dernier masque lu, et le mode de l'installation (False : au sol, True : au mur, en miroir)
 MASQUE = [None]
+# Une personne debout à 3 m couvre environ 300 pixels de sv_petit
+SURFACE_MIN_AU_MUR = 120
 ELOIGNEMENT = [None]
 MUR = [False]
 # Part de la taille dessinée qu'un animal garde libre autour de lui
@@ -174,16 +176,20 @@ def lire_les_taches():
     if image is None:
         return []
     masque = image[..., 0]
-    MASQUE[0] = masque
+    hauteur, largeur = masque.shape
+    nombre, etiquettes, mesures, centres = cv2.connectedComponentsWithStats((masque > 0.5).astype(np.uint8), connectivity=8)
+    surface_min = SURFACE_MIN_AU_MUR if MUR[0] else SURFACE_MIN
+    gardees = [i for i in range(1, nombre) if mesures[i, cv2.CC_STAT_AREA] >= surface_min]
     if MUR[0]:
+        # De face, un câble, un coin de bureau ou un reflet font de petites taches : seules les taches de la taille
+        # d'une personne comptent, pour le suivi comme pour le contact
+        corps = np.isin(etiquettes, gardees)
+        MASQUE[0] = corps.astype(np.float32)
         # Distance de chaque point à la silhouette la plus proche, et sens dans lequel elle grandit :
         # au mur, les animaux fuient le bord du corps (une main tendue), pas son centre
-        eloignement = cv2.distanceTransform((masque <= 0.5).astype(np.uint8), cv2.DIST_L2, 3)
+        eloignement = cv2.distanceTransform((~corps).astype(np.uint8), cv2.DIST_L2, 3)
         ELOIGNEMENT[0] = (eloignement, *np.gradient(eloignement))
-    hauteur, largeur = masque.shape
-    nombre, _, mesures, centres = cv2.connectedComponentsWithStats((masque > 0.5).astype(np.uint8), connectivity=8)
-    return [(centres[i][0] / largeur * LARGEUR_SOL, centres[i][1] / hauteur * HAUTEUR_SOL)
-            for i in range(1, nombre) if mesures[i, cv2.CC_STAT_AREA] >= SURFACE_MIN]
+    return [(centres[i][0] / largeur * LARGEUR_SOL, centres[i][1] / hauteur * HAUTEUR_SOL) for i in gardees]
 
 
 def touche_le_corps(x, y, rayon):
@@ -192,7 +198,8 @@ def touche_le_corps(x, y, rayon):
     if masque is None:
         return False
     hauteur, largeur = masque.shape
-    for dx, dy in ((0, 0), (rayon, 0), (-rayon, 0), (0, rayon), (0, -rayon)):
+    # Il faut toucher le cœur de l'animal : avec tout son corps pour filet, le toucher du bord était trop facile
+    for dx, dy in ((0, 0),):
         colonne = int((x + dx * 0.5) / LARGEUR_SOL * largeur)
         ligne = int((y + dy * 0.5) / HAUTEUR_SOL * hauteur)
         if 0 <= colonne < largeur and 0 <= ligne < hauteur and masque[ligne, colonne] > 0.5:

@@ -117,6 +117,7 @@ run("decor = op('/project1/kn_decor'); decor.par.active = False; "
 # les mesures y clignotent et feraient de fausses présences
 brut = creer_shader('kn_brut', f'''#define ECART_MIN {float(ECART_MIN)}
 #define MIROIR {1 if MIROIR else 0}
+#define DECOR_LOIN {1 if MODE == 'mur' else 0}
 out vec4 fragColor;
 void main()
 {{
@@ -126,6 +127,11 @@ void main()
 #endif
     float distance_ici = texture(sTD2DInputs[0], uv).r;
     float distance_decor = texture(sTD2DInputs[1], uv).r;
+#if DECOR_LOIN
+    // De face, le fond de la salle est hors de portée et n'a pas de mesure : on le tient pour très loin,
+    // sinon une personne devant ce fond ne serait pas vue
+    if (distance_decor <= 0.01) distance_decor = 1.0;
+#endif
     bool mesure_valide = distance_ici > 0.03 && distance_decor > 0.01;
     // Les bords de l'image de profondeur sont peu fiables
     bool au_bord = uv.x < 0.03 || uv.x > 0.97 || uv.y < 0.04 || uv.y > 0.96;

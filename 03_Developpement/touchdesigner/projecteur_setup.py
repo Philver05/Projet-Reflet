@@ -6,6 +6,8 @@ Pour fermer : op('/project1/window1').par.winclose.pulse()
 """
 
 IMAGE_A_PROJETER = globals().get('IMAGE_A_PROJETER', 'lg_finale')
+# Salle allumée : l'image sombre de Reflet disparaît au sol. On l'éclaircit avant de la projeter
+SALLE_ALLUMEE = globals().get('SALLE_ALLUMEE', False)
 
 fenetre = op('/project1/window1')
 ecrans_secondaires = [ecran for ecran in monitors if not ecran.isPrimary]
@@ -16,6 +18,12 @@ if not ecrans_secondaires:
     print('Un seul écran vu : le projecteur est débranché ou en recopie vidéo. Fenêtre non ouverte.')
 else:
     projecteur = ecrans_secondaires[0]
+    if SALLE_ALLUMEE:
+        claire = op('/project1/essai_clair') or op('/project1').create(levelTOP, 'essai_clair')
+        claire.inputConnectors[0].connect(op('/project1/' + IMAGE_A_PROJETER))
+        claire.par.gamma1 = 2.2
+        claire.par.brightness1 = 2.5
+        IMAGE_A_PROJETER = 'essai_clair'
     fenetre.par.winop = IMAGE_A_PROJETER
     fenetre.par.borders = False
     fenetre.par.size = 'fill'

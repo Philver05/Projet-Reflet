@@ -115,6 +115,41 @@ run("decor = op('/project1/kn_decor'); decor.par.active = False; "
     "print('Décor mémorisé, mesuré sur', round(part * 100), '% de l image.' if part > 0.2 else '% de l image : TROP PEU, relancer le script.')",
     delayFrames=IMAGES_AVANT_DECOR)
 
+# 3 bis. Le fond qui se corrige tout seul. Si quelqu'un se trouvait dans le champ pendant la mémorisation, il est
+# resté dans le décor : là où il se tenait, plus personne ne serait vu. Dès qu'un point se révèle plus loin que le
+# décor (la personne est partie), le fond recule jusqu'à lui. Rouge : le fond. Vert : 1 une fois le fond mis en place.
+# Bleu : depuis combien de temps le point n'a plus de mesure (deux secondes de suite : il n'y a rien, le fond est loin)
+fond_retour = recreer('kn_fond_retour', feedbackTOP)
+fond_retour.inputConnectors[0].connect(decor)
+fond_code = reseau.op('kn_fond_code') or reseau.create(textDAT, 'kn_fond_code')
+fond_code.text = '''out vec4 fragColor;
+void main()
+{
+    float ici = texture(sTD2DInputs[0], vUV.st).r;
+    vec4 avant = texture(sTD2DInputs[1], vUV.st);
+    float fond = avant.g > 0.5 ? avant.r : texture(sTD2DInputs[2], vUV.st).r;
+    float vide = avant.g > 0.5 ? avant.b : 0.0;
+    if (ici > 0.03)
+    {
+        vide = 0.0;
+        if (fond > 0.01 && ici > fond + 0.02) fond += (ici - fond) * 0.1;
+    }
+    else if (fond > 0.01)
+    {
+        vide += 1.0 / 120.0;
+        if (vide >= 1.0) { fond = 0.0; vide = 0.0; }
+    }
+    fragColor = vec4(fond, 1.0, vide, 1.0);
+}
+'''
+fond = recreer('kn_fond', glslTOP)
+regler(fond, 'pixeldat', fond_code.path)
+regler(fond, 'outputresolution', 'useinput')
+regler(fond, 'format', 'rgba16float')
+for rang, entree in enumerate((profondeur, fond_retour, decor)):
+    fond.inputConnectors[rang].connect(entree)
+regler(fond_retour, 'top', fond.name)
+
 # 4. Présence : nettement plus près que le décor. Là où le décor n'a pas pu être mesuré (coins), rien ne compte :
 # les mesures y clignotent et feraient de fausses présences
 brut = creer_shader('kn_brut', f'''#define ECART_MIN {float(ECART_MIN)}
@@ -141,7 +176,7 @@ void main()
     float presence = (mesure_valide && !au_bord && distance_decor - distance_ici > ECART_MIN) ? 1.0 : 0.0;
     fragColor = TDOutputSwizzle(vec4(vec3(presence), 1.0));
 }}
-''', (profondeur, decor))
+''', (profondeur, fond))
 
 # 5. Nettoyage : les taches plus petites que le lissage disparaissent
 lisse = recreer('kn_lisse', blurTOP)

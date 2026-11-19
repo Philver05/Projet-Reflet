@@ -169,11 +169,21 @@ def onFrameStart(frame):
 
 # 7. Cadre : l'image de la Kinect est plus haute que la projection (512×424 contre 16:9). On en garde la bande
 # centrale, pour qu'un pas ait la même longueur dans les deux sens une fois l'image étalée sur la projection
+# Si le sol a été calibré (sol_setup.py), on lit la zone exacte où tombe l'image projetée
+import json
+import os
+CALIBRAGE = project.folder + '/calibrage_sol.json'
+if os.path.exists(CALIBRAGE):
+    (a, b, c), (d, e, f) = json.load(open(CALIBRAGE))['matrice']
+    lecture = f'vec2({a} * vUV.s + {b} * vUV.t + {c}, {d} * vUV.s + {e} * vUV.t + {f})'
+else:
+    lecture = f'vec2(vUV.s, 0.5 + (vUV.t - 0.5) * {CADRE_H / 424})'
 cadre = creer_shader('kn_cadre', f'''out vec4 fragColor;
 void main()
 {{
-    vec2 uv = vec2(vUV.s, 0.5 + (vUV.t - 0.5) * {CADRE_H / 424});
-    fragColor = TDOutputSwizzle(vec4(vec3(texture(sTD2DInputs[0], uv).r), 1.0));
+    vec2 uv = {lecture};
+    float dedans = step(0.0, uv.x) * step(uv.x, 1.0) * step(0.0, uv.y) * step(uv.y, 1.0);
+    fragColor = TDOutputSwizzle(vec4(vec3(texture(sTD2DInputs[0], uv).r * dedans), 1.0));
 }}
 ''', (masque,))
 regler(cadre, 'outputresolution', 'custom')

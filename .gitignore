@@ -22,3 +22,4 @@ Thumbs.db
 # Les vidéos ne vont pas sur GitHub
 04_Documentation/captures/*.mp4
 03_Developpement/touchdesigner/pont/bestiaire.json
+03_Developpement/touchdesigner/calibrage_sol.json

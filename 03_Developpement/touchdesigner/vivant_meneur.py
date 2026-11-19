@@ -72,6 +72,8 @@ MASQUE = [None]
 SURFACE_MIN_AU_MUR = 120
 ELOIGNEMENT = [None]
 MUR = [False]
+# Au mur : les animaux fuient-ils de plus loin une grande silhouette ? Se règle par sc_etat.value5
+COMPENSER = [True]
 # Part de la taille dessinée qu'un animal garde libre autour de lui
 PLACE_GARDEE = 0.8
 ESPECES = ('baleine', 'raie', 'poisson', 'salamandre', 'phenix', 'serpent', 'papillon',
@@ -668,7 +670,8 @@ def reagir_au_mur(habitant, rayon_de_prise, distance_de_fuite):
     calme = proche['repos'] > IMAGES_POUR_ETRE_CALME
     # Plus on est près de la Kinect, plus la silhouette est grande et balaie l'écran. Les animaux fuient donc
     # un géant de plus loin, dans la même proportion : la difficulté reste la même où qu'on se tienne
-    distance_de_fuite *= borner(proche.get('taille', 0.0) / TAILLE_DE_REFERENCE, 1.0, 2.6)
+    if COMPENSER[0]:
+        distance_de_fuite *= borner(proche.get('taille', 0.0) / TAILLE_DE_REFERENCE, 1.0, 2.6)
     if not calme and proche.get('sursaut', 0) == 0 and touche_le_corps(habitant['x'], habitant['y'], rayon_de_prise):
         # On attrape avec n'importe quelle partie de sa silhouette, mais seulement en mouvement
         attraper(habitant, proche)
@@ -963,6 +966,7 @@ def compter_les_places():
 def onFrameStart(frame):
     tableau = op('sc_etat')
     MUR[0] = tableau.par.value4.eval() > 0.5
+    COMPENSER[0] = tableau.par.value5.eval() > 0.5
     etat['temps'] += 1
     etat['presences'] = calculer_les_presences()
     if chasseur in visiteurs:

@@ -22,6 +22,8 @@ DISTANCE_MAX_MM = globals().get('DISTANCE_MAX_MM', 3500 if MODE == 'mur' else 45
 ECART_MIN = globals().get('ECART_MIN', 0.04)
 LISSAGE = globals().get('LISSAGE', 5)
 MIROIR = globals().get('MIROIR', MODE == 'mur')
+# En dessous de cette distance de la Kinect, on n'est pas vu : trop près, la silhouette devient géante. 0 = pas de limite
+DISTANCE_DE_JEU_MIN_MM = globals().get('DISTANCE_DE_JEU_MIN_MM', 2000 if MODE == 'mur' else 0)
 IMAGES_AVANT_ALLUMAGE = 120
 # Hauteur de la bande de 512 pixels de large gardée pour une projection en 16:9
 CADRE_H = 288
@@ -118,6 +120,7 @@ run("decor = op('/project1/kn_decor'); decor.par.active = False; "
 brut = creer_shader('kn_brut', f'''#define ECART_MIN {float(ECART_MIN)}
 #define MIROIR {1 if MIROIR else 0}
 #define DECOR_LOIN {1 if MODE == 'mur' else 0}
+#define TROP_PRES {DISTANCE_DE_JEU_MIN_MM / DISTANCE_MAX_MM}
 out vec4 fragColor;
 void main()
 {{
@@ -132,7 +135,7 @@ void main()
     // sinon une personne devant ce fond ne serait pas vue
     if (distance_decor <= 0.01) distance_decor = 1.0;
 #endif
-    bool mesure_valide = distance_ici > 0.03 && distance_decor > 0.01;
+    bool mesure_valide = distance_ici > 0.03 && distance_ici > TROP_PRES && distance_decor > 0.01;
     // Les bords de l'image de profondeur sont peu fiables
     bool au_bord = uv.x < 0.03 || uv.x > 0.97 || uv.y < 0.04 || uv.y > 0.96;
     float presence = (mesure_valide && !au_bord && distance_decor - distance_ici > ECART_MIN) ? 1.0 : 0.0;

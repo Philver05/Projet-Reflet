@@ -58,8 +58,10 @@ petit.par.format = 'rgba8fixed'
 
 # 2. Ce que le meneur écrit : la chaleur et le nombre de personnes. value2 ajoute des personnes fictives
 tableau = reseau.op('sc_etat') or reseau.create(constantCHOP, 'sc_etat')
-for rang, nom in enumerate(('chaleur', 'personnes', 'foule_en_plus', 'chasseur_fictif', 'mur')):
+for rang, nom in enumerate(('chaleur', 'personnes', 'foule_en_plus', 'chasseur_fictif', 'mur', 'compenser')):
     setattr(tableau.par, f'name{rang}', nom)
+# 0 : essayée le 18 nov. sans preuve qu'elle aide. La distance minimale de kinect_setup.py règle le problème
+tableau.par.value5 = 0
 tableau.par.value4 = 1 if MODE == 'mur' else 0
 
 # 3. Les données des animaux et des fleurs, passées au shader dans une petite image

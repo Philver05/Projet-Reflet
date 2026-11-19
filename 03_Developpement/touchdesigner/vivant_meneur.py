@@ -63,13 +63,8 @@ PLACES_FAUNE = 34
 MEMOIRE = 300
 # Les animaux fuient quiconque entre dans ce rayon, d'autant plus fort qu'il est près : on peut les pourchasser
 DISTANCE_DE_FUITE = 115.0
-# Au mur, une personne debout occupe presque toute la hauteur : les animaux la laissent approcher de plus près,
-# sinon aucune main ne les atteindrait
-DISTANCE_DE_FUITE_AU_MUR = 80.0
 # Le dernier masque lu, et le mode de l'installation (False : au sol, True : au mur, en miroir)
 MASQUE = [None]
-# Une personne debout à 3 m couvre environ 300 pixels de sv_petit
-SURFACE_MIN_AU_MUR = 120
 ELOIGNEMENT = [None]
 MUR = [False]
 # Au mur : les animaux fuient-ils de plus loin une grande silhouette ? Se règle par sc_etat.value5
@@ -128,8 +123,6 @@ DUREE_D_UNE_TRACE = 60 * 360
 # et il en faut ce nombre en même temps sur le sol pour faire venir la légende
 ATTRAIT_D_UNE_FLEUR = 130.0
 FLEURS_POUR_LA_LEGENDE = 3
-# Au mur, deux rares attrapés suffisent : une partie complète tient en deux à trois minutes devant un jury
-FLEURS_POUR_LA_LEGENDE_AU_MUR = 2
 TRACES_MAX = 8
 
 # Le bestiaire : une rangée de silhouettes en bas du sol. Ce qui a été attrapé dans la journée est gardé sur le disque
@@ -180,6 +173,28 @@ def jouer_une_note(degre=None):
     jouer(f'note_{monde_sonore()}_{random.randrange(5) if degre is None else degre}')
 
 
+# ---------- Les règles propres au mur ----------
+# La version mur a ses propres règles. Tout ce qui est écrit ici remplace, au mur seulement, le réglage du même nom
+# défini plus haut pour le sol. Régler le mur ne change donc jamais le sol, et l'inverse non plus.
+REGLES_DU_MUR = {
+    'SURFACE_MIN': 120,                    # une personne debout à 3 m couvre environ 300 pixels : le reste est du décor
+    'DISTANCE_DE_FUITE': 80.0,             # les animaux fuient le bord du corps, pas son centre
+    'PRISES_POUR_LE_RARE': 3,              # trois compagnons, attrapés ou apprivoisés, font venir le rare
+    'FLEURS_POUR_LA_LEGENDE': 2,           # deux rares attrapés font venir la légende
+    'DUREE_DU_RARE': 60 * 50,              # le rare reste 50 secondes
+    'DUREE_DE_LA_LEGENDE': 60 * 90,        # la légende reste une minute et demie
+    'TREVE_APRES_LA_LEGENDE': 60 * 25,     # et le jeu reprend 25 secondes après elle
+    'ATTENTE_DU_PASSAGE': (60 * 30, 60 * 50),  # sans aucune prise, un rare passe de lui-même plus souvent
+}
+# Les réglages du sol tels qu'ils sont écrits plus haut, gardés pour pouvoir y revenir
+REGLES_DU_SOL = {nom: globals()[nom] for nom in REGLES_DU_MUR}
+
+
+def appliquer_les_regles():
+    """Met en place les réglages de la version en cours. Les fonctions lisent ces noms à chaque appel."""
+    globals().update(REGLES_DU_MUR if MUR[0] else REGLES_DU_SOL)
+
+
 # ---------- Suivi des personnes ----------
 
 def lire_les_taches():
@@ -192,7 +207,7 @@ def lire_les_taches():
     masque = image[..., 0]
     hauteur, largeur = masque.shape
     nombre, etiquettes, mesures, centres = cv2.connectedComponentsWithStats((masque > 0.5).astype(np.uint8), connectivity=8)
-    surface_min = SURFACE_MIN_AU_MUR if MUR[0] else SURFACE_MIN
+    surface_min = SURFACE_MIN
     gardees = [i for i in range(1, nombre) if mesures[i, cv2.CC_STAT_AREA] >= surface_min]
     if MUR[0]:
         # De face, un câble, un coin de bureau ou un reflet font de petites taches : seules les taches de la taille
@@ -558,7 +573,7 @@ def attraper(habitant, preneur=None):
     liberer_l_escorte(habitant['monde'])
     if habitant['etage'] == RARE:
         recommencer_le_jeu()
-        if len(fleurs_de_prise()) >= (FLEURS_POUR_LA_LEGENDE_AU_MUR if MUR[0] else FLEURS_POUR_LA_LEGENDE):
+        if len(fleurs_de_prise()) >= FLEURS_POUR_LA_LEGENDE:
             appeler_la_legende()
     else:
         # La légende est prise : les fleurs qui l'avaient appelée se fondent dans la floraison du sol entier
@@ -728,7 +743,7 @@ def reagir_aux_visiteurs(habitant):
     prenable = True
     # On touche un animal en entrant dans le cœur de son corps, à peu près la moitié de ce qu'on en voit
     rayon_de_prise = max(10.0, habitant['taille'] / 8 * 0.3)
-    distance_de_fuite = DISTANCE_DE_FUITE_AU_MUR if MUR[0] else DISTANCE_DE_FUITE
+    distance_de_fuite = DISTANCE_DE_FUITE
     if MUR[0] and visiteurs:
         consigne_du_mur = reagir_au_mur(habitant, rayon_de_prise, distance_de_fuite)
         if consigne_du_mur is None:
@@ -969,6 +984,7 @@ def onFrameStart(frame):
     tableau = op('sc_etat')
     MUR[0] = tableau.par.value4.eval() > 0.5
     COMPENSER[0] = tableau.par.value5.eval() > 0.5
+    appliquer_les_regles()
     etat['temps'] += 1
     etat['presences'] = calculer_les_presences()
     if chasseur in visiteurs:

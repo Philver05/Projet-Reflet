@@ -841,8 +841,13 @@ def escorter(habitant):
     proie = proie_de_l_escorte(habitant)
     centre_x, centre_y, rayon = (proie['x'], proie['y'], proie['taille'] / 8 * 0.7) if proie else (maitre['x'], maitre['y'], 19.0)
     angle = etat['temps'] * 0.025 + suite.index(habitant) * 2 * math.pi / len(suite)
-    dx = centre_x + rayon * math.cos(angle) - habitant['x']
-    dy = centre_y + rayon * math.sin(angle) - habitant['y']
+    rayon_x = rayon_y = rayon
+    if MUR[0] and not proie:
+        # Au mur, la personne est une silhouette entière : ses compagnons tournent autour de son corps, pas dedans
+        taille = maitre.get('taille', 100.0)
+        rayon_x, rayon_y = max(32.0, 0.32 * taille), 0.55 * taille + 10
+    dx = centre_x + rayon_x * math.cos(angle) - habitant['x']
+    dy = borner(centre_y + rayon_y * math.sin(angle), 8, HAUTEUR_SOL - 6) - habitant['y']
     # Il rejoint sa place d'un mouvement souple, plus vif quand il est loin
     pas = min(3.2, 0.12 * math.hypot(dx, dy) + 0.2)
     distance = math.hypot(dx, dy) + 0.001

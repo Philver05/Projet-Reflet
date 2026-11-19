@@ -16,7 +16,7 @@ SUIVI_L, SUIVI_H = 96, 80
 # Rayon, en unités de sol, du galet que les lignes contournent à la place de chaque personne
 RAYON_DU_GALET = 7.0
 # Au mur : secondes d'immobilité pour que le corail couvre la silhouette, et secondes où il reste après le départ
-DUREE_DE_POUSSE = 6
+DUREE_DE_POUSSE = 4
 DUREE_D_EMPREINTE = 2.5
 
 reseau = op('/project1')
@@ -108,7 +108,7 @@ if MODE == 'mur':
     co_petit.par.resolutionw, co_petit.par.resolutionh = 320, 180
     co_flou = recreer('co_flou', blurTOP)
     co_flou.inputConnectors[0].connect(co_petit)
-    co_flou.par.size = 14
+    co_flou.par.size = 30
     co_retour = recreer('co_retour', feedbackTOP)
     co_retour.inputConnectors[0].connect(co_petit)
     code_pousse = reseau.op('co_pousse_code') or reseau.create(textDAT, 'co_pousse_code')
@@ -118,7 +118,7 @@ void main()
     float halo = texture(sTD2DInputs[0], vUV.st).r;
     float depuis = texture(sTD2DInputs[1], vUV.st).r;
     // Le corail met {DUREE_DE_POUSSE} secondes à pousser et {DUREE_D_EMPREINTE} à s'effacer quand le corps s'en va
-    depuis += halo > 0.06 ? {1 / (60 * DUREE_DE_POUSSE)} : {-1 / (60 * DUREE_D_EMPREINTE)};
+    depuis += halo > 0.03 ? {1 / (60 * DUREE_DE_POUSSE)} : {-1 / (60 * DUREE_D_EMPREINTE)};
     fragColor = vec4(clamp(depuis, 0.0, 1.0), halo, texture(sTD2DInputs[2], vUV.st).r, 1.0);
 }}
 """
@@ -165,7 +165,7 @@ void main()
     vec3 teinte = mix(vec3(0.35, 0.85, 1.0), vec3(1.0, 0.62, 0.22), uTemps.y);
     // Le corail part du bord du corps et gagne vers l'extérieur à mesure que la personne reste immobile
     vec2 pousse = texture(sTD2DInputs[2], uv).rg;
-    float seuil = 0.25 + 0.75 * (1.0 - smoothstep(0.06, 0.55, pousse.g));
+    float seuil = 0.2 + 0.65 * (1.0 - smoothstep(0.04, 0.5, pousse.g));
     float pousse_ici = smoothstep(seuil, seuil + 0.12, pousse.r);
     vec2 sol = uv * vec2(320.0, 180.0);
     float motif = corail(sol / 5.5) * (0.55 + 0.45 * hasard(floor(sol * 2.0)));

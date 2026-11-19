@@ -13,12 +13,15 @@ Pour mémoriser le décor de nouveau (Kinect déplacée) : relancer le script.
 
 import td
 
+# 'sol' : Kinect au plafond. 'mur' : Kinect face au public, l'image est retournée comme dans un miroir
+MODE = globals().get('MODE') or op('/project1').fetch('mode', 'sol')
 DISTANCE_MIN_MM = globals().get('DISTANCE_MIN_MM', 500)
-DISTANCE_MAX_MM = globals().get('DISTANCE_MAX_MM', 4500)
+# Face au public, on ne garde que ceux qui sont à moins de 3,5 m : les passants du fond ne jouent pas
+DISTANCE_MAX_MM = globals().get('DISTANCE_MAX_MM', 3500 if MODE == 'mur' else 4500)
 # Écart avec le décor à partir duquel on compte une présence, en part de la plage de distance (0.04 = 16 cm)
 ECART_MIN = globals().get('ECART_MIN', 0.04)
 LISSAGE = globals().get('LISSAGE', 5)
-MIROIR = globals().get('MIROIR', False)
+MIROIR = globals().get('MIROIR', MODE == 'mur')
 IMAGES_AVANT_ALLUMAGE = 120
 # Hauteur de la bande de 512 pixels de large gardée pour une projection en 16:9
 CADRE_H = 288
@@ -173,7 +176,7 @@ def onFrameStart(frame):
 import json
 import os
 CALIBRAGE = project.folder + '/calibrage_sol.json'
-if os.path.exists(CALIBRAGE):
+if MODE == 'sol' and os.path.exists(CALIBRAGE):
     (a, b, c), (d, e, f) = json.load(open(CALIBRAGE))['matrice']
     lecture = f'vec2({a} * vUV.s + {b} * vUV.t + {c}, {d} * vUV.s + {e} * vUV.t + {f})'
 else:

@@ -53,6 +53,13 @@ PLACES_FAUNE = 34
 MEMOIRE = 300
 # Les animaux fuient quiconque entre dans ce rayon, d'autant plus fort qu'il est près : on peut les pourchasser
 DISTANCE_DE_FUITE = 115.0
+# Au mur, une personne debout occupe presque toute la hauteur : les animaux la laissent approcher de plus près,
+# sinon aucune main ne les atteindrait
+DISTANCE_DE_FUITE_AU_MUR = 50.0
+# Le dernier masque lu, et le mode de l'installation (False : au sol, True : au mur, en miroir)
+MASQUE = [None]
+ELOIGNEMENT = [None]
+MUR = [False]
 # Part de la taille dessinée qu'un animal garde libre autour de lui
 PLACE_GARDEE = 0.8
 ESPECES = ('baleine', 'raie', 'poisson', 'salamandre', 'phenix', 'serpent', 'papillon',
@@ -167,10 +174,30 @@ def lire_les_taches():
     if image is None:
         return []
     masque = image[..., 0]
+    MASQUE[0] = masque
+    if MUR[0]:
+        # Distance de chaque point à la silhouette la plus proche, et sens dans lequel elle grandit :
+        # au mur, les animaux fuient le bord du corps (une main tendue), pas son centre
+        eloignement = cv2.distanceTransform((masque <= 0.5).astype(np.uint8), cv2.DIST_L2, 3)
+        ELOIGNEMENT[0] = (eloignement, *np.gradient(eloignement))
     hauteur, largeur = masque.shape
     nombre, _, mesures, centres = cv2.connectedComponentsWithStats((masque > 0.5).astype(np.uint8), connectivity=8)
     return [(centres[i][0] / largeur * LARGEUR_SOL, centres[i][1] / hauteur * HAUTEUR_SOL)
             for i in range(1, nombre) if mesures[i, cv2.CC_STAT_AREA] >= SURFACE_MIN]
+
+
+def touche_le_corps(x, y, rayon):
+    """Au mur : vrai si la silhouette de quelqu'un (une main, un bras, le corps) recouvre ce point."""
+    masque = MASQUE[0]
+    if masque is None:
+        return False
+    hauteur, largeur = masque.shape
+    for dx, dy in ((0, 0), (rayon, 0), (-rayon, 0), (0, rayon), (0, -rayon)):
+        colonne = int((x + dx * 0.5) / LARGEUR_SOL * largeur)
+        ligne = int((y + dy * 0.5) / HAUTEUR_SOL * hauteur)
+        if 0 <= colonne < largeur and 0 <= ligne < hauteur and masque[ligne, colonne] > 0.5:
+            return True
+    return False
 
 
 def suivre_les_personnes():
@@ -590,14 +617,29 @@ def reagir_aux_visiteurs(habitant):
     prenable = True
     # On touche un animal en entrant dans le cœur de son corps, à peu près la moitié de ce qu'on en voit
     rayon_de_prise = max(10.0, habitant['taille'] / 8 * 0.3)
-    for visiteur in visiteurs:
+    distance_de_fuite = DISTANCE_DE_FUITE_AU_MUR if MUR[0] else DISTANCE_DE_FUITE
+    if MUR[0] and visiteurs and touche_le_corps(habitant['x'], habitant['y'], rayon_de_prise):
+        # Au mur, on attrape avec n'importe quelle partie de sa silhouette. La prise revient au plus proche
+        attraper(habitant, min(visiteurs, key=lambda v: math.hypot(v['x'] - habitant['x'], v['y'] - habitant['y'])))
+        return consigne
+    if MUR[0] and ELOIGNEMENT[0] is not None:
+        eloignement, pente_y, pente_x = ELOIGNEMENT[0]
+        hauteur, largeur = eloignement.shape
+        colonne = min(largeur - 1, max(0, int(habitant['x'] / LARGEUR_SOL * largeur)))
+        ligne = min(hauteur - 1, max(0, int(habitant['y'] / HAUTEUR_SOL * hauteur)))
+        distance = float(eloignement[ligne, colonne]) * LARGEUR_SOL / largeur
+        if visiteurs and distance < distance_de_fuite:
+            urgence = 1 - distance / distance_de_fuite
+            consigne += ecart_vers(habitant, math.atan2(float(pente_y[ligne, colonne]), float(pente_x[ligne, colonne]))) * 0.12 * urgence
+            habitant['elan'] = max(habitant['elan'], urgence)
+    for visiteur in [] if MUR[0] else visiteurs:
         dx, dy = habitant['x'] - visiteur['x'], habitant['y'] - visiteur['y']
         distance = math.hypot(dx, dy)
-        if prenable and distance < rayon_de_prise:
+        if prenable and not MUR[0] and distance < rayon_de_prise:
             attraper(habitant, visiteur)
             return consigne
-        if distance < DISTANCE_DE_FUITE:
-            urgence = 1 - distance / DISTANCE_DE_FUITE
+        if distance < distance_de_fuite:
+            urgence = 1 - distance / distance_de_fuite
             consigne += ecart_vers(habitant, math.atan2(dy, dx)) * 0.12 * urgence
             habitant['elan'] = max(habitant['elan'], urgence)
     for premier, second, force in filets:
@@ -789,7 +831,8 @@ def ranger_les_donnees(presences):
         teinte = [valeur * 1.2 + 0.45 for valeur in habitant['teinte']] if habitant['maitre'] is not None else habitant['teinte']
         DONNEES[LIGNE_TEINTE, rang] = (*[valeur * presence for valeur in teinte], habitant['espece'])
         DONNEES[LIGNE_EFFORT, rang] = (habitant['effort'], 0, 0, 0)
-    for rang, visiteur in enumerate(visiteurs[:PLACES_VISITEURS]):
+    # Au mur, pas de repère : la silhouette de lumière en tient lieu
+    for rang, visiteur in enumerate([] if MUR[0] else visiteurs[:PLACES_VISITEURS]):
         # Le troisième nombre vaut 1 quand la place est occupée
         DONNEES[LIGNE_VISITEUR, rang] = (visiteur['x'], visiteur['y'], 1, visiteur['repos'])
     for rang, onde in enumerate(ondes[:PLACES_ONDES]):
@@ -816,12 +859,13 @@ def compter_les_places():
     """Dit au shader combien de colonnes lire dans chaque ligne. Parcourir toutes les places à chaque pixel coûtait
     une centaine de lectures par pixel, pour une trentaine d'utiles."""
     faune = min(len(habitants), PLACES_FAUNE) + len(places_du_bestiaire())
-    DONNEES[LIGNE_PLACE, COLONNE_DES_COMPTES] = (faune, min(len(fleurs), PLACES_FLEURS), min(len(visiteurs), PLACES_VISITEURS), min(len(filets), PLACES_FILETS))
+    DONNEES[LIGNE_PLACE, COLONNE_DES_COMPTES] = (faune, min(len(fleurs), PLACES_FLEURS), 0 if MUR[0] else min(len(visiteurs), PLACES_VISITEURS), min(len(filets), PLACES_FILETS))
     DONNEES[LIGNE_POSTURE, COLONNE_DES_COMPTES] = (min(len(ondes), PLACES_ONDES), 0, 0, 0)
 
 
 def onFrameStart(frame):
     tableau = op('sc_etat')
+    MUR[0] = tableau.par.value4.eval() > 0.5
     etat['temps'] += 1
     etat['presences'] = calculer_les_presences()
     if chasseur in visiteurs:

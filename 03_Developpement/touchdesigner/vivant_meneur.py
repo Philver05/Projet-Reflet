@@ -193,7 +193,7 @@ def lire_les_taches():
     taches = []
     for i in gardees:
         x, y = centres[i][0] / largeur * LARGEUR_SOL, centres[i][1] / hauteur * HAUTEUR_SOL
-        main_x, main_y = x, y
+        main_x, main_y, tendue = x, y, False
         if MUR[0]:
             # La main : le point de la silhouette le plus éloigné du centre, au-dessus de lui.
             # Bras baissés, c'est le sommet de la tête ; bras levé ou tendu, c'est le bout des doigts
@@ -203,7 +203,11 @@ def lire_les_taches():
                 ecarts = (colonnes[en_haut] - centres[i][0]) ** 2 + (lignes[en_haut] - centres[i][1]) ** 2
                 bout = int(np.argmax(ecarts))
                 main_x, main_y = colonnes[en_haut][bout] / largeur * LARGEUR_SOL, lignes[en_haut][bout] / hauteur * HAUTEUR_SOL
-        taches.append((x, y, main_x, main_y))
+                # Une main est tendue quand ce point sort nettement du corps : sur le côté, ou bien au-dessus de la tête.
+                # Sinon ce n'est que le sommet de la tête, et une fleur posée sur la tête ne plaît pas
+                taille = mesures[i, cv2.CC_STAT_HEIGHT] / hauteur * HAUTEUR_SOL
+                tendue = abs(main_x - x) > 0.22 * taille or main_y - y > 0.62 * taille
+        taches.append((x, y, main_x, main_y, tendue))
     return taches
 
 
@@ -227,12 +231,12 @@ def suivre_les_personnes():
     taches = lire_les_taches()
     for visiteur in visiteurs:
         visiteur['vu'] = False
-    for x, y, main_x, main_y in taches:
+    for x, y, main_x, main_y, tendue in taches:
         libres = [v for v in visiteurs if not v['vu']]
         proche = min(libres, key=lambda v: math.hypot(v['x'] - x, v['y'] - y), default=None)
         if proche is None or math.hypot(proche['x'] - x, proche['y'] - y) > SAUT_MAX:
             visiteurs.append({'x': x, 'y': y, 'vx': 0.0, 'vy': 0.0, 'repos': 0, 'absence': 0, 'vu': True, 'ancre': (x, y),
-                              'main': [main_x, main_y]})
+                              'main': [main_x, main_y], 'tendue': 0})
             # Le sol salue celui qui entre par la note la plus grave de la gamme
             jouer_une_note(0)
             continue
@@ -245,6 +249,8 @@ def suivre_les_personnes():
         main = proche.setdefault('main', [main_x, main_y])
         main[0] += (main_x - main[0]) * 0.3
         main[1] += (main_y - main[1]) * 0.3
+        # Compte les images où la main est tendue ; il retombe vite quand elle se baisse
+        proche['tendue'] = min(proche.get('tendue', 0) + 1, 40) if tendue else max(proche.get('tendue', 0) - 3, 0)
     for visiteur in visiteurs:
         visiteur['absence'] = 0 if visiteur['vu'] else visiteur['absence'] + 1
         compter_le_repos(visiteur)
@@ -364,7 +370,9 @@ def faire_fleurir_le_sol():
 def cultiver_le_jardin():
     for visiteur in visiteurs:
         deja_fleuri = any(fleur['tenue'] and fleur['hote'] is visiteur for fleur in fleurs)
-        if visiteur['repos'] > ATTENTE_AVANT_FLEUR and not deja_fleuri and len(fleurs) < PLACES_FLEURS - FLEURS_DE_LA_FLORAISON:
+        # Au mur, la fleur ne vient que dans une main tendue et tenue un instant
+        main_offerte = visiteur.get('tendue', 0) >= 25 if MUR[0] else True
+        if visiteur['repos'] > ATTENTE_AVANT_FLEUR and main_offerte and not deja_fleuri and len(fleurs) < PLACES_FLEURS - FLEURS_DE_LA_FLORAISON:
             faire_pousser(visiteur)
     for fleur in fleurs:
         if fleur['hote'] is None:
@@ -372,6 +380,8 @@ def cultiver_le_jardin():
             fleur['duree'] -= 1
             fleur['tenue'] = fleur['duree'] > 0
         elif fleur['hote'] not in visiteurs or fleur['hote']['repos'] == 0:
+            fleur['tenue'] = False
+        elif MUR[0] and fleur['hote'].get('tendue', 0) == 0:
             fleur['tenue'] = False
         elif MUR[0] and fleur['tenue'] and 'main' in fleur['hote']:
             # La fleur suit la main qui la tient, avec un peu de retard

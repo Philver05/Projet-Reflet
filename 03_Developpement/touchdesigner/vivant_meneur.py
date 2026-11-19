@@ -49,6 +49,8 @@ ATTENTE_AVANT_FLEUR = 45
 RAYON_FLEUR_AU_MUR = (17.0, 24.0)
 # Au mur, pas de fleur : celui qui reste immobile se couvre de corail (dessiné par sc_scene) et les petits
 # poissons viennent à lui. Deux gestes opposés : poursuivre pour attraper, ou attendre pour apprivoiser
+# Hauteur, en unités d'écran, d'une personne debout à la bonne distance (environ 4 m de la Kinect)
+TAILLE_DE_REFERENCE = 105.0
 IMAGES_POUR_ETRE_CALME = 90       # une seconde et demie sans bouger
 IMAGES_DE_SURSAUT = 30            # après un geste brusque, on ne peut rien attraper pendant ce temps
 ATTRAIT_DU_CORAIL = 150.0         # distance jusqu'où un poisson est attiré par quelqu'un d'immobile
@@ -200,7 +202,7 @@ def lire_les_taches():
     taches = []
     for i in gardees:
         x, y = centres[i][0] / largeur * LARGEUR_SOL, centres[i][1] / hauteur * HAUTEUR_SOL
-        main_x, main_y, tendue = x, y, False
+        main_x, main_y, tendue, taille = x, y, False, 0.0
         if MUR[0]:
             # La main : le point de la silhouette le plus éloigné du centre, au-dessus de lui.
             # Bras baissés, c'est le sommet de la tête ; bras levé ou tendu, c'est le bout des doigts
@@ -214,7 +216,7 @@ def lire_les_taches():
                 # Sinon ce n'est que le sommet de la tête, et une fleur posée sur la tête ne plaît pas
                 taille = mesures[i, cv2.CC_STAT_HEIGHT] / hauteur * HAUTEUR_SOL
                 tendue = abs(main_x - x) > 0.22 * taille or main_y - y > 0.62 * taille
-        taches.append((x, y, main_x, main_y, tendue))
+        taches.append((x, y, main_x, main_y, tendue, taille))
     return taches
 
 
@@ -238,12 +240,12 @@ def suivre_les_personnes():
     taches = lire_les_taches()
     for visiteur in visiteurs:
         visiteur['vu'] = False
-    for x, y, main_x, main_y, tendue in taches:
+    for x, y, main_x, main_y, tendue, taille in taches:
         libres = [v for v in visiteurs if not v['vu']]
         proche = min(libres, key=lambda v: math.hypot(v['x'] - x, v['y'] - y), default=None)
         if proche is None or math.hypot(proche['x'] - x, proche['y'] - y) > SAUT_MAX:
             visiteurs.append({'x': x, 'y': y, 'vx': 0.0, 'vy': 0.0, 'repos': 0, 'absence': 0, 'vu': True, 'ancre': (x, y),
-                              'main': [main_x, main_y], 'tendue': 0})
+                              'main': [main_x, main_y], 'tendue': 0, 'taille': taille})
             # Le sol salue celui qui entre par la note la plus grave de la gamme
             jouer_une_note(0)
             continue
@@ -256,6 +258,7 @@ def suivre_les_personnes():
         main = proche.setdefault('main', [main_x, main_y])
         main[0] += (main_x - main[0]) * 0.3
         main[1] += (main_y - main[1]) * 0.3
+        proche['taille'] = proche.get('taille', taille) + (taille - proche.get('taille', taille)) * 0.1
         # Compte les images où la main est tendue ; il retombe vite quand elle se baisse
         proche['tendue'] = min(proche.get('tendue', 0) + 1, 40) if tendue else max(proche.get('tendue', 0) - 3, 0)
     for visiteur in visiteurs:
@@ -663,6 +666,9 @@ def reagir_au_mur(habitant, rayon_de_prise, distance_de_fuite):
     """Au mur, l'animal réagit à la silhouette entière. Renvoie le virage voulu, ou None s'il vient d'être attrapé."""
     proche = min(visiteurs, key=lambda v: math.hypot(v['x'] - habitant['x'], v['y'] - habitant['y']))
     calme = proche['repos'] > IMAGES_POUR_ETRE_CALME
+    # Plus on est près de la Kinect, plus la silhouette est grande et balaie l'écran. Les animaux fuient donc
+    # un géant de plus loin, dans la même proportion : la difficulté reste la même où qu'on se tienne
+    distance_de_fuite *= borner(proche.get('taille', 0.0) / TAILLE_DE_REFERENCE, 1.0, 2.6)
     if not calme and proche.get('sursaut', 0) == 0 and touche_le_corps(habitant['x'], habitant['y'], rayon_de_prise):
         # On attrape avec n'importe quelle partie de sa silhouette, mais seulement en mouvement
         attraper(habitant, proche)

@@ -88,6 +88,8 @@ vivant = creer_shader('sc_vivant', code_vivant, (donnees,))
 vivant.par.vec0name = 'uTemps'
 vivant.par.vec0valuex.expr = 'absTime.seconds % 3600'
 vivant.par.vec0valuey.expr = "op('/project1/sc_etat').par.value0.eval()"
+# uTemps.z vaut 1 au mur : les fleurs y sont dessinées en touffes de corail
+vivant.par.vec0valuez = 1 if MODE == 'mur' else 0
 code_scene = reseau.op('sc_scene_code') or reseau.create(textDAT, 'sc_scene_code')
 code_scene.text = '''out vec4 fragColor;
 void main()

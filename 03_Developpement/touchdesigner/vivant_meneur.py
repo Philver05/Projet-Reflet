@@ -128,6 +128,8 @@ DUREE_D_UNE_TRACE = 60 * 360
 # et il en faut ce nombre en même temps sur le sol pour faire venir la légende
 ATTRAIT_D_UNE_FLEUR = 130.0
 FLEURS_POUR_LA_LEGENDE = 3
+# Au mur, deux rares attrapés suffisent : une partie complète tient en deux à trois minutes devant un jury
+FLEURS_POUR_LA_LEGENDE_AU_MUR = 2
 TRACES_MAX = 8
 
 # Le bestiaire : une rangée de silhouettes en bas du sol. Ce qui a été attrapé dans la journée est gardé sur le disque
@@ -556,7 +558,7 @@ def attraper(habitant, preneur=None):
     liberer_l_escorte(habitant['monde'])
     if habitant['etage'] == RARE:
         recommencer_le_jeu()
-        if len(fleurs_de_prise()) >= FLEURS_POUR_LA_LEGENDE:
+        if len(fleurs_de_prise()) >= (FLEURS_POUR_LA_LEGENDE_AU_MUR if MUR[0] else FLEURS_POUR_LA_LEGENDE):
             appeler_la_legende()
     else:
         # La légende est prise : les fleurs qui l'avaient appelée se fondent dans la floraison du sol entier

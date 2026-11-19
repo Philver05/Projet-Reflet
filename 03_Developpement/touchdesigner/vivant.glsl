@@ -354,6 +354,27 @@ vec4 fleur(vec2 q, float ouverture, vec3 petale)
     return vec4(lumiere, pleine * 0.55);
 }
 
+// Au mur, la fleur est remplacée par une touffe de corail : des branches qui partent du pied et se dédoublent,
+// faites des mêmes points de lumière
+vec4 touffe(vec2 q, float ouverture, vec3 corail)
+{
+    float r = length(q);
+    float tordu = atan(q.y, q.x) + 0.3 * sin(r * 7.0 + atan(q.y, q.x) * 3.0);
+    float part = r / (ouverture + 0.001);
+    // Chaque branche a sa propre longueur
+    float longueur = 0.7 + 0.3 * fract(sin(floor(tordu * 7.0 / 3.1416 + 0.5) * 12.9898) * 43758.5453);
+    float large = mix(0.5, 0.22, part);
+    float grosses = smoothstep(1.0 - large, 1.0 - large + 0.12, abs(sin(tordu * 3.5))) * smoothstep(0.62, 0.5, part);
+    float fines = smoothstep(1.0 - large * 0.8, 1.0 - large * 0.8 + 0.12, abs(sin(tordu * 7.0 + 0.6))) * smoothstep(0.38, 0.5, part) * smoothstep(longueur, longueur - 0.1, part);
+    float dedans = max(grosses, fines) * step(0.02, ouverture);
+    nage = uTemps.x * 0.6;
+    eclat = 0.0;
+    teinte = corail * (1.0 + 0.6 * part);
+    vec3 lumiere = habiller(q, dedans);
+    lumiere += corail * smoothstep(0.14, 0.03, part) * 0.8;
+    return vec4(lumiere, dedans * 0.5);
+}
+
 void main()
 {
     vec2 sol = vUV.st * SOL;
@@ -390,7 +411,8 @@ void main()
         vec2 ecart = sol - place.xy;
         if (place.z <= 0.0 || dot(ecart, ecart) > place.z * place.z) continue;
         vec4 petales = texelFetch(sTD2DInputs[0], ivec2(i, 4), 0);
-        vec4 dessin = fleur(placer(ecart, place.w, place.z), petales.x, petales.gba);
+        vec2 q = placer(ecart, place.w, place.z);
+        vec4 dessin = uTemps.z > 0.5 ? touffe(q, petales.x, petales.gba) : fleur(q, petales.x, petales.gba);
         lumiere = lumiere * (1.0 - dessin.a) + dessin.rgb;
         opacite = max(opacite, dessin.a);
     }

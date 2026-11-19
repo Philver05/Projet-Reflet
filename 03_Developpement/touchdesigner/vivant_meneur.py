@@ -46,6 +46,7 @@ PLACES_FLEURS = 24
 # La fleur entoure le repère de lumière de la personne, que plus rien ne cache
 RAYON_FLEUR_MIN, RAYON_FLEUR_MAX = 34.0, 48.0
 ATTENTE_AVANT_FLEUR = 45
+RAYON_FLEUR_AU_MUR = (17.0, 24.0)
 PETALE_EAU, PETALE_LAVE = (1.0, 0.25, 0.55), (1.0, 0.75, 0.2)
 
 # Faune
@@ -189,7 +190,21 @@ def lire_les_taches():
         # au mur, les animaux fuient le bord du corps (une main tendue), pas son centre
         eloignement = cv2.distanceTransform((~corps).astype(np.uint8), cv2.DIST_L2, 3)
         ELOIGNEMENT[0] = (eloignement, *np.gradient(eloignement))
-    return [(centres[i][0] / largeur * LARGEUR_SOL, centres[i][1] / hauteur * HAUTEUR_SOL) for i in gardees]
+    taches = []
+    for i in gardees:
+        x, y = centres[i][0] / largeur * LARGEUR_SOL, centres[i][1] / hauteur * HAUTEUR_SOL
+        main_x, main_y = x, y
+        if MUR[0]:
+            # La main : le point de la silhouette le plus éloigné du centre, au-dessus de lui.
+            # Bras baissés, c'est le sommet de la tête ; bras levé ou tendu, c'est le bout des doigts
+            lignes, colonnes = np.nonzero(etiquettes == i)
+            en_haut = lignes > centres[i][1]
+            if en_haut.any():
+                ecarts = (colonnes[en_haut] - centres[i][0]) ** 2 + (lignes[en_haut] - centres[i][1]) ** 2
+                bout = int(np.argmax(ecarts))
+                main_x, main_y = colonnes[en_haut][bout] / largeur * LARGEUR_SOL, lignes[en_haut][bout] / hauteur * HAUTEUR_SOL
+        taches.append((x, y, main_x, main_y))
+    return taches
 
 
 def touche_le_corps(x, y, rayon):
@@ -212,11 +227,12 @@ def suivre_les_personnes():
     taches = lire_les_taches()
     for visiteur in visiteurs:
         visiteur['vu'] = False
-    for x, y in taches:
+    for x, y, main_x, main_y in taches:
         libres = [v for v in visiteurs if not v['vu']]
         proche = min(libres, key=lambda v: math.hypot(v['x'] - x, v['y'] - y), default=None)
         if proche is None or math.hypot(proche['x'] - x, proche['y'] - y) > SAUT_MAX:
-            visiteurs.append({'x': x, 'y': y, 'vx': 0.0, 'vy': 0.0, 'repos': 0, 'absence': 0, 'vu': True, 'ancre': (x, y)})
+            visiteurs.append({'x': x, 'y': y, 'vx': 0.0, 'vy': 0.0, 'repos': 0, 'absence': 0, 'vu': True, 'ancre': (x, y),
+                              'main': [main_x, main_y]})
             # Le sol salue celui qui entre par la note la plus grave de la gamme
             jouer_une_note(0)
             continue
@@ -226,6 +242,9 @@ def suivre_les_personnes():
         proche['vx'] += (proche['x'] - ancien_x - proche['vx']) * 0.2
         proche['vy'] += (proche['y'] - ancien_y - proche['vy']) * 0.2
         proche['vu'] = True
+        main = proche.setdefault('main', [main_x, main_y])
+        main[0] += (main_x - main[0]) * 0.3
+        main[1] += (main_y - main[1]) * 0.3
     for visiteur in visiteurs:
         visiteur['absence'] = 0 if visiteur['vu'] else visiteur['absence'] + 1
         compter_le_repos(visiteur)
@@ -320,9 +339,12 @@ def faire_pousser(visiteur):
     variation = 0.75 + random.random() * 0.5
     teinte = [min((eau + (lave - eau) * dose) * variation, 1.2) for eau, lave in zip(PETALE_EAU, PETALE_LAVE)]
     jouer('eclosion_' + monde_sonore())
-    fleurs.append({'x': visiteur['x'], 'y': visiteur['y'], 'ouverture': 0.0, 'tenue': True, 'hote': visiteur,
+    # Au sol, la fleur entoure la personne. Au mur, elle éclot dans sa main, à la taille d'une fleur qu'on tient
+    x, y = visiteur.get('main', (visiteur['x'], visiteur['y'])) if MUR[0] else (visiteur['x'], visiteur['y'])
+    petit, grand = (RAYON_FLEUR_AU_MUR if MUR[0] else (RAYON_FLEUR_MIN, RAYON_FLEUR_MAX))
+    fleurs.append({'x': x, 'y': y, 'ouverture': 0.0, 'tenue': True, 'hote': visiteur,
                    'angle': random.random() * 6.28, 'teinte': teinte,
-                   'rayon': RAYON_FLEUR_MIN + random.random() * (RAYON_FLEUR_MAX - RAYON_FLEUR_MIN)})
+                   'rayon': petit + random.random() * (grand - petit)})
 
 
 def faire_fleurir_le_sol():
@@ -351,6 +373,10 @@ def cultiver_le_jardin():
             fleur['tenue'] = fleur['duree'] > 0
         elif fleur['hote'] not in visiteurs or fleur['hote']['repos'] == 0:
             fleur['tenue'] = False
+        elif MUR[0] and fleur['tenue'] and 'main' in fleur['hote']:
+            # La fleur suit la main qui la tient, avec un peu de retard
+            fleur['x'] += (fleur['hote']['main'][0] - fleur['x']) * 0.2
+            fleur['y'] += (fleur['hote']['main'][1] - fleur['y']) * 0.2
         fleur['ouverture'] = min(1.0, fleur['ouverture'] + 1 / 110) if fleur['tenue'] else fleur['ouverture'] - 1 / 70
         fleur['angle'] += 0.002
     fleurs[:] = [fleur for fleur in fleurs if fleur['ouverture'] > 0]

@@ -434,6 +434,43 @@ void main()
             couleur += absorber(chauffe(vec3(0.75, 1.0, 1.0), vec3(1.8, 0.8, 0.2)), ts * 0.6) * (1.3 * bordb + 2.5 * refletb + 0.05) * uCorps.w * smoothstep(0.0, 0.1, vie);
         }
     }
+    // Les bulles à percer : grosses, irisées, juste derrière la vitre. En éclatant : un anneau et des gouttelettes
+    for (int i = 0; i < 16; i++)
+    {
+        vec4 b = texelFetch(sTD2DInputs[2], ivec2(i, 0), 0);
+        vec4 e = texelFetch(sTD2DInputs[2], ivec2(i, 1), 0);
+        if (e.y < 0.5 || b.w <= 0.0) continue;
+        float tp = (b.z - vitre.z) / dir.z;
+        if (tp < 0.0 || tp > tf) continue;
+        vec2 ecart = (vitre + dir * tp).xy - b.xy;
+        float d = length(ecart);
+        if (e.x <= 0.0)
+        {
+            if (d > b.w) continue;
+            // Une sphère vue de face : le bord brille, l'intérieur est presque transparent, avec des reflets irisés
+            float bord = pow(d / b.w, 6.0);
+            float angle = atan(ecart.y, ecart.x);
+            vec3 irise = 0.5 + 0.5 * cos(vec3(0.0, 2.1, 4.2) + angle * 2.0 + t * 0.7 + d * 30.0);
+            vec3 eau_bulle = chauffe(vec3(0.75, 1.0, 1.0), vec3(1.6, 0.8, 0.25));
+            float reflet = smoothstep(0.35 * b.w, 0.0, length(ecart - vec2(-0.35, 0.4) * b.w));
+            couleur += absorber(eau_bulle * (0.06 + 1.1 * bord) + irise * bord * 0.35 + vec3(1.0) * reflet * 0.9, tp * 0.5);
+        }
+        else
+        {
+            // L'éclatement : un anneau qui s'élargit et pâlit, et huit gouttelettes projetées
+            float age = e.x;
+            float anneau = smoothstep(0.012, 0.0, abs(d - b.w * (1.0 + 2.2 * age))) * (1.0 - age);
+            float gouttes = 0.0;
+            for (int g = 0; g < 8; g++)
+            {
+                float a = float(g) * 0.785 + 0.3;
+                vec2 pos = vec2(cos(a), sin(a)) * b.w * (1.0 + 3.0 * age) + vec2(0.0, -0.1 * age * age);
+                gouttes += smoothstep(0.012, 0.0, length(ecart - pos)) * (1.0 - age);
+            }
+            couleur += absorber(chauffe(vec3(0.8, 1.0, 1.0), vec3(1.8, 0.9, 0.3)) * (anneau * 1.2 + gouttes * 1.5), tp * 0.5);
+        }
+    }
+
     // Finition : courbe de tons douce, léger vignetage
     couleur = 1.0 - exp(-couleur * 1.5);
     vec2 v = uv - 0.5;
@@ -468,6 +505,92 @@ corps.inputConnectors[0].connect(reseau.op('kn_profondeur'))
 corps.inputConnectors[1].connect(masque_debout)
 corps.inputConnectors[2].connect(corps_retour)
 corps_retour.par.top = corps.name
+
+# 3 ter. Les bulles à percer : une dizaine de grosses bulles montent lentement juste derrière la vitre. Quand la
+# sculpture du visiteur (sa main, son bras, son corps) en touche une, elle éclate : un anneau, des gouttelettes, un son.
+bulles_meneur = recreer('fe_bulles_meneur', executeDAT)
+bulles_meneur.text = """import math
+import random
+import numpy as np
+
+NOMBRE = 10
+DONNEES = np.zeros((2, 16, 4), dtype=np.float32)
+BULLES = []
+# Les bulles crevées depuis le dernier passage de fe_sons, qui joue leur son
+CREVEES = []
+
+
+def reglage(nom):
+    return op('fe_reglages')[nom].eval()
+
+
+def nouvelle(bulle, en_bas=True):
+    l, h = reglage('ecran_l'), reglage('ecran_h')
+    bulle.update({'x': random.uniform(-l * 0.32, l * 0.32), 'y': -h / 2 + 0.1 if en_bas else random.uniform(-h / 2, h / 2 - 0.4),
+                  'z': random.uniform(-0.35, -0.75), 'r': random.uniform(0.07, 0.12), 'v': random.uniform(0.0016, 0.0028),
+                  'phase': random.random() * 6.28, 'eclat': 0.0, 'attente': 0})
+
+
+def touchee(bulle):
+    # La bulle est-elle sur la silhouette d'une personne debout ? Même correspondance que la sculpture dans le shader
+    masque = op('fe_suivi').module.DEBOUT[..., 0]
+    l, h = reglage('ecran_l'), reglage('ecran_h')
+    hauteur, largeur = masque.shape
+    for dx, dy in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)):
+        u = (bulle['x'] + dx * bulle['r'] * 0.7) / (l * 0.62) + 0.5
+        v = (bulle['y'] + dy * bulle['r'] * 0.7 + 0.15) / (h * 0.92) + 0.5
+        if 0 <= u < 1 and 0 <= v < 1 and masque[int(v * hauteur), int(u * largeur)] > 0.5:
+            return True
+    return False
+
+
+def onFrameStart(frame):
+    if not BULLES:
+        for _ in range(NOMBRE):
+            b = {}
+            nouvelle(b, en_bas=False)
+            BULLES.append(b)
+    h = reglage('ecran_h')
+    surface = h / 2 - 0.22
+    for b in BULLES:
+        if b['attente'] > 0:
+            b['attente'] -= 1
+            if b['attente'] == 0:
+                nouvelle(b)
+            continue
+        if b['eclat'] > 0:
+            # Elle éclate en une demi-seconde, puis une autre la remplace un peu plus tard
+            b['eclat'] += 1 / 30
+            if b['eclat'] >= 1:
+                b['eclat'], b['attente'] = 0.0, random.randint(60, 200)
+            continue
+        b['y'] += b['v']
+        b['x'] += math.sin(frame * 0.02 + b['phase']) * 0.0008
+        if b['y'] > surface - b['r']:
+            # Arrivée à la surface sans être percée : elle crève toute seule, sans bruit
+            b['eclat'] = 0.01
+        elif touchee(b):
+            b['eclat'] = 0.01
+            CREVEES.append((b['x'], b['y']))
+    DONNEES.fill(0)
+    for k, b in enumerate(BULLES[:16]):
+        if b['attente'] > 0:
+            continue
+        DONNEES[0, k] = (b['x'], b['y'], b['z'], b['r'])
+        DONNEES[1, k] = (b['eclat'], 1.0, 0.0, 0.0)
+    op('fe_bulles').cook(force=True)
+    return
+"""
+bulles_meneur.par.framestart = True
+bulles_meneur.par.active = True
+bulles_tex = recreer('fe_bulles', scriptTOP)
+bulles_tex.par.outputresolution = 'custom'
+bulles_tex.par.resolutionw, bulles_tex.par.resolutionh = 16, 2
+bulles_tex.par.format = 'rgba32float'
+bulles_tex.par.callbacks.eval().text = """def onCook(scriptOp):
+    scriptOp.copyNumpyArray(op('fe_bulles_meneur').module.DONNEES)
+    return
+"""
 
 # 4. La faune en 3D : les animaux de lumière de vivant.glsl, posés à leur profondeur dans l'aquarium.
 # fe_faune_meneur les fait nager dans la boîte ; le plus curieux vient à la vitre, devant le visiteur.
@@ -597,6 +720,7 @@ corps_lisse = recreer('fe_corps_lisse', blurTOP)
 corps_lisse.inputConnectors[0].connect(corps)
 corps_lisse.par.size = 2
 finale.inputConnectors[1].connect(corps_lisse)
+finale.inputConnectors[2].connect(bulles_tex)
 finale.seq.vec.numBlocks = 4
 finale.par.vec0name = 'uTemps'
 finale.par.vec0valuex.expr = 'absTime.seconds % 3600'

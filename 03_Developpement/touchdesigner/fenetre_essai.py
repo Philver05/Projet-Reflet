@@ -36,7 +36,7 @@ reglages = reseau.op('fe_reglages') or reseau.create(constantCHOP, 'fe_reglages'
 VALEURS = (('ecran_l', 4.6), ('ecran_h', 2.9), ('kinect_x', 0.0), ('kinect_y', -0.5), ('kinect_z', 1.0),
            ('profondeur', 3.0), ('oeil_x', 0.0), ('oeil_y', 0.0), ('oeil_z', 3.0), ('vu', 0.0),
            ('corps_x', 0.0), ('corps_y', 0.0), ('corps_z', -1.3), ('corps_vu', 0.0),
-           ('chaleur', 0.0), ('foule_en_plus', 0.0))
+           ('chaleur', 0.0), ('foule_en_plus', 0.0), ('mouvement', 0.0))
 for rang, (nom, valeur) in enumerate(VALEURS):
     setattr(reglages.par, f'name{rang}', nom)
     if True:
@@ -91,7 +91,7 @@ def lire(nom):
 
 def ecrire(nom, valeur):
     tableau = op('fe_reglages')
-    for rang in range(16):
+    for rang in range(24):
         if tableau.par[f'name{rang}'].eval() == nom:
             tableau.par[f'value{rang}'] = valeur
 

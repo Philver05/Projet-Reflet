@@ -34,7 +34,8 @@ if FENETRE:
         print('>>>', etape)
         exec(open(project.folder + '/' + etape, encoding='utf-8').read(), dict(globals()))
     op('/project1/sc_meneur').par.active = False
-    op('/project1/son_sortie').par.active = False
+    # Le son du jeu des animaux se tait : son_fenetre_setup.py branche les sons de l'aquarium sur la même sortie
+    exec(open(project.folder + '/son_fenetre_setup.py', encoding='utf-8').read(), dict(globals()))
     if op('/project1/kn_vue') is not None:
         op('/project1/kn_vue').par.winclose.pulse()
     op('/project1/window1').par.winop = '/project1/fe_finale'

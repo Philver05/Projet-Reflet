@@ -63,6 +63,14 @@ melange.par.chopop = 'add'
 general = reseau.op('son_melange')
 general.inputConnectors[len(general.inputs)].connect(melange)
 reseau.op('son_sortie').par.active = True
+# Le son part dans le projecteur s'il est branché (sinon la sortie par défaut du Mac). TouchDesigner ne voit un
+# projecteur branché qu'après avoir été rouvert : le brancher AVANT d'ouvrir TouchDesigner (hall, 2 déc.)
+sortie = reseau.op('son_sortie')
+for identifiant, libelle in zip(sortie.par.device.menuNames, sortie.par.device.menuLabels):
+    if any(mot in libelle.lower() for mot in ('benq', 'optoma', 'viewsonic', 'epson', 'projector', 'pj')):
+        sortie.par.device = identifiant
+        print('Son envoyé au projecteur :', libelle)
+        break
 
 sons = reseau.create(executeDAT, 'fe_sons')
 sons.text = '''import math

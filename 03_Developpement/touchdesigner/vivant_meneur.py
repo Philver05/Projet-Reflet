@@ -195,6 +195,33 @@ def appliquer_les_regles():
     globals().update(REGLES_DU_MUR if MUR[0] else REGLES_DU_SOL)
 
 
+# ---------- « Ton animal » : le jeu du mur ----------
+# Au mur, on n'attrape plus. On fabrique. Un cycle en trois actes (04_Documentation/recherches/mur/planche-mur.html) :
+#   1. Tends la main : un courant de lumière en jaillit, les petits poissons s'y engouffrent.
+#   2. Garde-la tendue : la lumière se charge dans ta main, puis s'en détache en un animal qui rejoue ton geste.
+#      Il reste sur le mur, parmi ceux des visiteurs d'avant. Ton geste choisit son espèce, sa nage et sa couleur.
+#   3. Plus le mur porte d'animaux, plus il chauffe vers la lave. Au seuil, la légende traverse le mur, aspire
+#      tous les animaux du public en elle, et repart. Le mur redevient eau calme et vide : on recommence.
+ECHO = 3                               # l'étage des animaux nés d'un geste
+IMAGES_AVANT_LE_JET = 10               # la main doit être tendue un sixième de seconde pour que le courant parte
+IMAGES_DE_CHARGE = 180                 # la lumière se charge en toi : trois secondes debout devant le mur, deux en bougeant,
+                                       # une et demie la main tendue. Pleine, elle s'échappe en animal
+REPOS_APRES_UN_ECHO = 60 * 6           # puis la lumière se recharge à vide pendant ce temps
+ECHOS_MAX = 9
+ECHOS_POUR_LA_LEGENDE = 6              # le mur chauffe à mesure qu'il se remplit, et la légende vient à ce nombre
+DUREE_D_UN_ECHO = 60 * 180             # un animal du public vit trois minutes s'il n'est pas emporté avant
+AMPLEUR_DE_L_ECHO = 2.6                # le geste de la main est rejoué en plus grand
+PORTEE_DU_JET = 150.0                  # jusqu'où les petits poissons sentent le courant d'une main
+# Les couleurs des animaux du public : chacun la sienne, tirée dans cet ordre pour que deux voisins diffèrent
+COULEURS_DES_ECHOS = ((0.35, 1.0, 1.25), (1.25, 0.55, 1.1), (0.55, 1.25, 0.6), (1.3, 1.0, 0.35), (0.7, 0.75, 1.35),
+                      (1.3, 0.5, 0.45), (0.4, 1.25, 1.0), (1.2, 0.85, 1.25), (1.0, 1.2, 0.5))
+# Les espèces que le geste peut donner, dans chaque monde : (ample et vif, ample et lent, vertical, petit)
+ESPECES_DU_GESTE = (('requin', 'raie', 'meduse', 'tortue'), ('serpent', 'salamandre', 'phenix', 'scarabee'))
+# Une place de JETS par main : x, y de départ en part de l'image, puis sens × force. lg_courant le lit (lg_jets)
+JETS = np.zeros((1, 8, 4), dtype=np.float32)
+echos_nes = [0]
+
+
 # ---------- Suivi des personnes ----------
 
 def lire_les_taches():
@@ -234,7 +261,7 @@ def lire_les_taches():
                 # Une main est tendue quand ce point sort nettement du corps : sur le côté, ou bien au-dessus de la tête.
                 # Sinon ce n'est que le sommet de la tête, et une fleur posée sur la tête ne plaît pas
                 taille = mesures[i, cv2.CC_STAT_HEIGHT] / hauteur * HAUTEUR_SOL
-                tendue = abs(main_x - x) > 0.22 * taille or main_y - y > 0.62 * taille
+                tendue = abs(main_x - x) > 0.18 * taille or main_y - y > 0.58 * taille
         taches.append((x, y, main_x, main_y, tendue, taille))
     return taches
 
@@ -361,6 +388,13 @@ def borner(valeur, bas=0.0, haut=1.0):
 def mesurer_l_affluence(foule_en_plus):
     foule = len(visiteurs) + foule_en_plus
     cible = borner((foule - 1) / (FOULE_POUR_LA_LAVE - 1))
+    if MUR[0]:
+        # Au mur, c'est ce que le public a créé qui chauffe : le mur vire à la lave à mesure qu'il se remplit.
+        # Pendant que la légende emporte tout, il reste chaud jusqu'au bout, puis refroidit
+        echos = [h for h in habitants if h['etage'] == ECHO and not h['pris']]
+        cible = max(cible, borner(len(echos) / ECHOS_POUR_LA_LEGENDE) ** 1.3)
+        if etat['etage'] == LEGENDE and etat.get('emporte'):
+            cible = max(cible, 1.0 if echos else 0.0)
     etat['chaleur'] += (cible - etat['chaleur']) * INERTIE_DE_LA_CHALEUR
 
 
@@ -475,6 +509,8 @@ def faire_entrer_l_etage(etage):
 
 
 def est_visible(habitant):
+    if habitant['etage'] == ECHO:
+        return habitant['vie'] > 0.5
     return etat['presences'][habitant['monde']] > 0.5 and habitant['vie'] > 0.5
 
 
@@ -624,7 +660,7 @@ def recommencer_le_jeu():
     etat['etage'], etat['prises'], etat['legende_restante'] = COMMUN, 0, 0
     etat['avant_passage'] = random.randrange(*ATTENTE_DU_PASSAGE)
     for habitant in habitants:
-        if habitant['etage'] != COMMUN and not habitant['pris']:
+        if habitant['etage'] not in (COMMUN, ECHO) and not habitant['pris']:
             habitant['part'] = True
 
 
@@ -689,7 +725,7 @@ def reagir_au_mur(habitant, rayon_de_prise, distance_de_fuite):
     # un géant de plus loin, dans la même proportion : la difficulté reste la même où qu'on se tienne
     if COMPENSER[0]:
         distance_de_fuite *= borner(proche.get('taille', 0.0) / TAILLE_DE_REFERENCE, 1.0, 2.6)
-    if not calme and proche.get('sursaut', 0) == 0 and touche_le_corps(habitant['x'], habitant['y'], rayon_de_prise):
+    if not MUR[0] and not calme and proche.get('sursaut', 0) == 0 and touche_le_corps(habitant['x'], habitant['y'], rayon_de_prise):
         # On attrape avec n'importe quelle partie de sa silhouette, mais seulement en mouvement
         attraper(habitant, proche)
         return None
@@ -717,7 +753,7 @@ def reagir_au_mur(habitant, rayon_de_prise, distance_de_fuite):
         else:
             return 0.0
         habitant['confiance'] = habitant.get('confiance', 0) + 1 if pres else max(0, habitant.get('confiance', 0) - 2)
-        if habitant['confiance'] > IMAGES_POUR_APPRIVOISER and len(compagnons_de(proche)) < PRISES_POUR_LE_RARE:
+        if not MUR[0] and habitant['confiance'] > IMAGES_POUR_APPRIVOISER and len(compagnons_de(proche)) < PRISES_POUR_LE_RARE:
             habitant['confiance'] = 0
             jouer_une_note()
             lancer_une_onde(habitant['x'], habitant['y'], 0.6)
@@ -871,12 +907,15 @@ def escorte_autour(habitant):
 
 
 def vivre(habitant, rang):
+    if habitant['etage'] == ECHO:
+        vivre_un_echo(habitant)
+        return
     if habitant['maitre'] is not None and not habitant['pris']:
         escorter(habitant)
         return
     marge = min(45.0, 12 + habitant['taille'] * 0.07)
     consigne = (flaner(habitant) + reagir_aux_visiteurs(habitant) + suivre_le_groupe(habitant) + eviter_les_autres(habitant)
-                + aller_vers_une_fleur(habitant))
+                + aller_vers_une_fleur(habitant) + suivre_les_jets(habitant))
     dehors = (habitant['x'] < marge or habitant['x'] > LARGEUR_SOL - marge
               or habitant['y'] < marge or habitant['y'] > HAUTEUR_SOL - marge)
     en_fuite = habitant['elan'] > 0.15
@@ -939,12 +978,215 @@ def mesurer_la_posture(habitant):
     return borner(tour_milieu * 2, -1, 1), borner((tour_queue - tour_milieu) * 2, -1, 1)
 
 
+# ---------- « Ton animal » : jets, charge, animaux du public, légende qui emporte tout ----------
+
+def mains_chargees():
+    return [v for v in visiteurs if v.get('charge', 0) > 0][:PLACES_VISITEURS]
+
+
+def tirer_les_jets():
+    """Chaque main tendue lance un courant de lumière, dans le sens du bras (du centre du corps vers la main)."""
+    JETS.fill(0)
+    for rang, visiteur in enumerate(visiteurs[:8]):
+        tendue = visiteur.get('tendue', 0)
+        voulu = 1.0 if tendue >= IMAGES_AVANT_LE_JET else 0.0
+        # Le jet monte en une demi-seconde et s'éteint en une seconde : il ne clignote pas
+        visiteur['jet'] = visiteur.get('jet', 0.0) + (voulu - visiteur.get('jet', 0.0)) * (0.06 if voulu else 0.03)
+        if visiteur['jet'] < 0.02:
+            continue
+        main_x, main_y = visiteur['main']
+        dx, dy = main_x - visiteur['x'], main_y - visiteur['y']
+        longueur = math.hypot(dx, dy) + 0.001
+        sens = visiteur.setdefault('sens', [dx / longueur, dy / longueur])
+        # Le sens suit le bras avec un peu d'inertie : un balayage du bras fait tourner le fleuve
+        sens[0] += (dx / longueur - sens[0]) * 0.15
+        sens[1] += (dy / longueur - sens[1]) * 0.15
+        norme = math.hypot(*sens) + 0.001
+        JETS[0, rang] = (main_x / LARGEUR_SOL, main_y / HAUTEUR_SOL, sens[0] / norme * visiteur['jet'], sens[1] / norme * visiteur['jet'])
+
+
+def suivre_les_jets(habitant):
+    """Un petit poisson proche d'un jet s'y engouffre et file dans son sens."""
+    if habitant['etage'] != COMMUN or not MUR[0]:
+        return 0.0
+    consigne = 0.0
+    for visiteur in visiteurs:
+        if visiteur.get('jet', 0) < 0.3 or 'sens' not in visiteur:
+            continue
+        main_x, main_y = visiteur['main']
+        ecart_x, ecart_y = habitant['x'] - main_x, habitant['y'] - main_y
+        le_long = ecart_x * visiteur['sens'][0] + ecart_y * visiteur['sens'][1]
+        en_travers = abs(-ecart_x * visiteur['sens'][1] + ecart_y * visiteur['sens'][0])
+        if math.hypot(ecart_x, ecart_y) > PORTEE_DU_JET:
+            continue
+        sens = math.atan2(visiteur['sens'][1], visiteur['sens'][0])
+        if le_long > -10 and en_travers < 8 + 0.35 * max(le_long, 0):
+            # Dans le fleuve : il nage avec lui, vite
+            consigne += ecart_vers(habitant, sens) * 0.12
+            habitant['elan'] = max(habitant['elan'], 0.6 * visiteur['jet'])
+        else:
+            # Près du fleuve : il vient y entrer, un peu en aval de la main
+            cible = math.atan2(main_y + visiteur['sens'][1] * 25 - habitant['y'], main_x + visiteur['sens'][0] * 25 - habitant['x'])
+            consigne += ecart_vers(habitant, cible) * 0.05 * visiteur['jet']
+    return consigne
+
+
+def coeur_de(visiteur):
+    """Où la lumière se charge : dans la main tendue, sinon dans la poitrine (un peu au-dessus du centre du corps)."""
+    if visiteur.get('tendue', 0) >= IMAGES_AVANT_LE_JET:
+        return visiteur['main']
+    return [visiteur['x'], visiteur['y'] + 0.18 * visiteur.get('taille', 100.0)]
+
+
+def charger_les_mains():
+    """Toute personne devant le mur se charge de lumière, sans rien avoir à comprendre : il se passe quelque chose
+    dès qu'on entre. Bouger charge plus vite, tendre la main encore plus. Pleine, la lumière se détache et devient
+    l'animal de cette personne. Le chemin du point de charge est gardé : c'est lui que l'animal rejouera."""
+    for visiteur in visiteurs:
+        visiteur['repos_echo'] = max(0, visiteur.get('repos_echo', 0) - 1)
+        trace = visiteur.setdefault('trace', [])
+        coeur = coeur_de(visiteur)
+        visiteur['coeur'] = coeur
+        if visiteur['repos_echo'] > 0:
+            continue
+        vitesse = math.hypot(visiteur['vx'], visiteur['vy'])
+        main = visiteur.get('tendue', 0) >= IMAGES_AVANT_LE_JET
+        visiteur['charge'] = visiteur.get('charge', 0) + 1 + min(vitesse * 1.5, 0.6) + (1.0 if main else 0.0)
+        if etat['temps'] % 2 == 0:
+            trace.append((coeur[0] - visiteur['x'] + visiteur['x'] * 0.25, coeur[1] - visiteur['y'] + visiteur['y'] * 0.25))
+            del trace[:-200]
+        palier = int(visiteur['charge'] * 5 / IMAGES_DE_CHARGE)
+        if palier != visiteur.get('palier', 0):
+            # La charge monte en notes, de plus en plus haut
+            visiteur['palier'] = palier
+            jouer_une_note(min(palier, 4))
+        if visiteur['charge'] >= IMAGES_DE_CHARGE:
+            faire_naitre_un_echo(visiteur, trace)
+            visiteur['charge'], visiteur['repos_echo'], visiteur['palier'] = 0, REPOS_APRES_UN_ECHO, 0
+            trace.clear()
+
+
+def choisir_l_espece_du_geste(chemin):
+    """Le geste choisit l'animal : ample et vif, ample et lent, plutôt vertical, ou petit."""
+    monde = 1 if etat['chaleur'] > 0.5 else 0
+    xs, ys = [p[0] for p in chemin], [p[1] for p in chemin]
+    largeur, hauteur = max(xs) - min(xs), max(ys) - min(ys)
+    pas = sum(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(chemin, chemin[1:])) / max(len(chemin) - 1, 1)
+    ample, vif, vertical = max(largeur, hauteur) > 22, pas > 0.9, hauteur > 1.6 * largeur and hauteur > 12
+    rang = 2 if vertical else (0 if ample and vif else (1 if ample else 3))
+    return monde, ESPECES_DU_GESTE[monde][rang], ample, vif
+
+
+def faire_naitre_un_echo(visiteur, trace):
+    """La lumière de la main devient un animal à cette personne : il rejoue son geste, en grand, et reste."""
+    chemin = list(trace) if len(trace) > 8 else [(math.cos(i * 0.2) * 6, math.sin(i * 0.2) * 6) for i in range(40)]
+    # Le chemin est ramené autour de son milieu, puis fermé en boucle (aller, puis retour) pour une nage sans saut
+    milieu_x, milieu_y = sum(p[0] for p in chemin) / len(chemin), sum(p[1] for p in chemin) / len(chemin)
+    boucle = [(x - milieu_x, y - milieu_y) for x, y in chemin]
+    boucle = boucle + boucle[::-1]
+    monde, espece, ample, vif = choisir_l_espece_du_geste(chemin)
+    modele = next(m for etage in MONDES[monde]['etages'] for m in etage if m['espece'] == espece)
+    main_x, main_y = visiteur.get('coeur', visiteur['main'])
+    couleur = COULEURS_DES_ECHOS[echos_nes[0] % len(COULEURS_DES_ECHOS)]
+    echos_nes[0] += 1
+    taille = modele['taille'] * (0.62 if ample else 0.5)
+    habitant = {
+        'espece': ESPECES.index(espece), 'monde': monde, 'etage': ECHO, 'teinte': couleur, 'meneur': None,
+        'x': main_x, 'y': main_y, 'cap': math.atan2(visiteur.get('sens', [0, 1])[1], visiteur.get('sens', [1, 0])[0]),
+        'virage': 0.0, 'nage': 0.0, 'eclat': 1.0, 'elan': 0.0, 'effort': 1.0, 'vitesse': 0.0,
+        'humeur': [random.random() * 6.28 for _ in range(4)], 'caps': [0.0] * MEMOIRE, 'instant': 0,
+        'taille': taille, 'allure': modele['allure'] * (1.3 if vif else 0.9), 'battement': modele['battement'],
+        'fuite': 0.0, 'souffle': 1.0, 'maitre': None, 'vie': 0.0, 'pris': False, 'part': False, 'entree': 0,
+        'boucle': boucle, 'pas_de_boucle': 0.0, 'age': 0, 'centre': [main_x, main_y],
+        # Le centre de sa danse dérive lentement vers une place libre du mur
+        'place': [borner(main_x + random.uniform(-60, 60), 50, LARGEUR_SOL - 50), borner(main_y + random.uniform(-30, 40), 40, HAUTEUR_SOL - 30)]}
+    habitant['caps'] = [habitant['cap']] * MEMOIRE
+    habitants.append(habitant)
+    lancer_une_onde(main_x, main_y, 1.2)
+    jouer('eclosion_' + monde_sonore())
+    jouer('appel_rare_' + monde_sonore())
+    journal.append((etat['temps'], 'écho ' + espece))
+    # Trop d'animaux sur le mur : le plus ancien s'efface
+    echos = [h for h in habitants if h['etage'] == ECHO and not h['pris']]
+    if len(echos) > ECHOS_MAX:
+        echos[0]['pris'] = True
+
+
+def vivre_un_echo(habitant):
+    """L'animal d'un visiteur rejoue son geste en boucle, en grand, autour d'un centre qui dérive sur le mur."""
+    habitant['age'] += 1
+    habitant['eclat'] = 1.0 if habitant['pris'] else habitant['eclat'] * 0.97
+    if habitant['age'] > DUREE_D_UN_ECHO and not habitant['pris']:
+        habitant['pris'] = True
+    aspire = habitant.get('aspire')
+    if aspire is not None and aspire in habitants and not habitant['pris']:
+        # La légende l'emporte : il file vers elle de plus en plus vite et s'y fond
+        dx, dy = aspire['x'] - habitant['x'], aspire['y'] - habitant['y']
+        distance = math.hypot(dx, dy) + 0.001
+        habitant['vitesse'] = min(habitant['vitesse'] + 0.12, 6.0)
+        habitant['cap'] += ecart_vers(habitant, math.atan2(dy, dx)) * 0.25
+        if distance < aspire['taille'] / 8 * 0.5:
+            habitant['pris'] = True
+            lancer_une_onde(habitant['x'], habitant['y'], 0.9)
+            jouer_une_note(min(4, etat.get('emportes', 0)))
+            etat['emportes'] = etat.get('emportes', 0) + 1
+    else:
+        centre, place = habitant['centre'], habitant['place']
+        centre[0] += (place[0] - centre[0]) * 0.004
+        centre[1] += (place[1] - centre[1]) * 0.004
+        boucle = habitant['boucle']
+        habitant['pas_de_boucle'] = (habitant['pas_de_boucle'] + 0.35 * habitant['allure']) % len(boucle)
+        point = boucle[int(habitant['pas_de_boucle'])]
+        # La cible avance sur le geste agrandi : l'animal la poursuit, ce qui adoucit les angles du geste
+        cible_x = centre[0] + point[0] * AMPLEUR_DE_L_ECHO + math.sin(habitant['age'] * 0.01 + habitant['humeur'][0]) * 10
+        cible_y = centre[1] + point[1] * AMPLEUR_DE_L_ECHO + math.cos(habitant['age'] * 0.008 + habitant['humeur'][1]) * 6
+        dx, dy = cible_x - habitant['x'], cible_y - habitant['y']
+        distance = math.hypot(dx, dy)
+        habitant['cap'] += ecart_vers(habitant, math.atan2(dy, dx)) * 0.07
+        voulu = min(0.4 + distance * 0.05, 3.0) * habitant['allure'] / 0.6
+        habitant['vitesse'] += (voulu - habitant['vitesse']) * 0.05
+    if habitant['pris']:
+        habitant['vitesse'] *= 0.9
+    habitant['x'] += math.cos(habitant['cap']) * habitant['vitesse']
+    habitant['y'] += math.sin(habitant['cap']) * habitant['vitesse']
+    habitant['instant'] = (habitant['instant'] + 1) % MEMOIRE
+    habitant['caps'][habitant['instant']] = habitant['cap']
+    habitant['effort'] = borner(0.3 + habitant['vitesse'] * 0.25)
+    habitant['nage'] += habitant['battement'] * (0.5 + 2.2 * habitant['effort'])
+
+
+def mener_le_mur():
+    """Les trois actes du mur : jets, charge et naissance des animaux, puis la légende qui emporte tout."""
+    tirer_les_jets()
+    charger_les_mains()
+    echos = [h for h in habitants if h['etage'] == ECHO and not h['pris']]
+    if etat['etage'] != LEGENDE and len(echos) >= ECHOS_POUR_LA_LEGENDE and etat['chaleur'] > 0.8:
+        # Le mur est plein et brûlant : la légende vient chercher les animaux du public
+        etat['emporte'], etat['emportes'] = True, 0
+        appeler_la_legende()
+        etat["avant_aspiration"] = 60 * 5
+    if etat['etage'] == LEGENDE and etat.get('emporte'):
+        legende = next((h for h in habitants if h['etage'] == LEGENDE and not h['pris'] and not h['part'] and est_visible(h)), None)
+        etat['avant_aspiration'] = etat.get('avant_aspiration', 0) - 1
+        if legende is not None and etat['avant_aspiration'] <= 0:
+            # Un animal du public de plus est emporté toutes les secondes et quart
+            libres = [h for h in echos if h.get('aspire') is None]
+            if libres and etat["temps"] % 75 == 0:
+                min(libres, key=lambda h: math.hypot(h['x'] - legende['x'], h['y'] - legende['y']))['aspire'] = legende
+            if not echos:
+                # Tout est emporté : la légende lance une grande onde et repart, le mur refroidit
+                etat['emporte'] = False
+                lancer_une_onde(legende['x'], legende['y'], 2.2)
+                jouer('floraison_' + monde_sonore())
+                etat["legende_restante"] = min(etat["legende_restante"], 60 * 9)
+
+
 # ---------- Ce que le shader lit ----------
 
 def ranger_les_donnees(presences):
     DONNEES.fill(0)
     for rang, habitant in enumerate(habitants[:PLACES_FAUNE]):
-        presence = presences[habitant['monde']] * habitant['vie']
+        presence = habitant['vie'] if habitant['etage'] == ECHO else presences[habitant['monde']] * habitant['vie']
         avant, arriere = mesurer_la_posture(habitant)
         # Le rayon du dessin vaut un huitième de la taille de la maquette, qui était en pixels d'un écran de 1280
         DONNEES[LIGNE_PLACE, rang] = (habitant['x'], habitant['y'], habitant['taille'] / 8, habitant['cap'])
@@ -953,10 +1195,15 @@ def ranger_les_donnees(presences):
         teinte = [valeur * 1.2 + 0.45 for valeur in habitant['teinte']] if habitant['maitre'] is not None else habitant['teinte']
         DONNEES[LIGNE_TEINTE, rang] = (*[valeur * presence for valeur in teinte], habitant['espece'])
         DONNEES[LIGNE_EFFORT, rang] = (habitant['effort'], 0, 0, 0)
-    # Au mur, pas de repère : la silhouette de lumière en tient lieu
-    for rang, visiteur in enumerate([] if MUR[0] else visiteurs[:PLACES_VISITEURS]):
+    # Au mur, pas de repère au centre du corps : la silhouette de lumière en tient lieu. Le repère devient la lumière
+    # qui se charge dans la main tendue (quatrième nombre : la charge, de 0 à 1)
+    for rang, visiteur in enumerate(mains_chargees() if MUR[0] else visiteurs[:PLACES_VISITEURS]):
         # Le troisième nombre vaut 1 quand la place est occupée
-        DONNEES[LIGNE_VISITEUR, rang] = (visiteur['x'], visiteur['y'], 1, visiteur['repos'])
+        if MUR[0]:
+            coeur = visiteur.get('coeur', visiteur['main'])
+            DONNEES[LIGNE_VISITEUR, rang] = (coeur[0], coeur[1], 1, visiteur['charge'] / IMAGES_DE_CHARGE)
+        else:
+            DONNEES[LIGNE_VISITEUR, rang] = (visiteur['x'], visiteur['y'], 1, visiteur['repos'])
     for rang, onde in enumerate(ondes[:PLACES_ONDES]):
         DONNEES[LIGNE_ONDE, rang] = (onde['x'], onde['y'], onde['rayon'], onde['force'])
     for rang, fleur in enumerate(fleurs[:PLACES_FLEURS]):
@@ -967,7 +1214,7 @@ def ranger_les_donnees(presences):
     for rang, (premier, second, force) in enumerate(filets[:PLACES_FILETS]):
         DONNEES[LIGNE_FILET, rang] = (premier['x'], premier['y'], second['x'], second['y'])
         DONNEES[LIGNE_POSTURE, 55 + rang] = (force, 0, 0, 0)
-    for rang, (monde, modele, x, y) in enumerate(places_du_bestiaire()):
+    for rang, (monde, modele, x, y) in enumerate([] if MUR[0] else places_du_bestiaire()):
         # Les silhouettes suivent les animaux vivants dans les mêmes lignes
         colonne = min(len(habitants), PLACES_FAUNE) + rang
         # Une espèce pas encore attrapée aujourd'hui reste une silhouette à peine visible
@@ -980,8 +1227,9 @@ def ranger_les_donnees(presences):
 def compter_les_places():
     """Dit au shader combien de colonnes lire dans chaque ligne. Parcourir toutes les places à chaque pixel coûtait
     une centaine de lectures par pixel, pour une trentaine d'utiles."""
-    faune = min(len(habitants), PLACES_FAUNE) + len(places_du_bestiaire())
-    DONNEES[LIGNE_PLACE, COLONNE_DES_COMPTES] = (faune, min(len(fleurs), PLACES_FLEURS), 0 if MUR[0] else min(len(visiteurs), PLACES_VISITEURS), min(len(filets), PLACES_FILETS))
+    faune = min(len(habitants), PLACES_FAUNE) + (0 if MUR[0] else len(places_du_bestiaire()))
+    reperes = len(mains_chargees()) if MUR[0] else min(len(visiteurs), PLACES_VISITEURS)
+    DONNEES[LIGNE_PLACE, COLONNE_DES_COMPTES] = (faune, min(len(fleurs), PLACES_FLEURS), reperes, min(len(filets), PLACES_FILETS))
     DONNEES[LIGNE_POSTURE, COLONNE_DES_COMPTES] = (min(len(ondes), PLACES_ONDES), 0, 0, 0)
 
 
@@ -999,6 +1247,10 @@ def onFrameStart(frame):
         promener_le_chasseur_fictif()
         visiteurs.append(chasseur)
     mesurer_l_affluence(int(tableau.par.value2.eval()))
+    if MUR[0]:
+        mener_le_mur()
+    else:
+        JETS.fill(0)
     tendre_les_filets()
     cultiver_le_jardin()
     mener_le_jeu()
@@ -1009,4 +1261,6 @@ def onFrameStart(frame):
     tableau.par.value0 = etat['chaleur']
     tableau.par.value1 = len(visiteurs)
     op('sc_donnees').cook(force=True)
+    if op('lg_jets') is not None:
+        op('lg_jets').cook(force=True)
     return

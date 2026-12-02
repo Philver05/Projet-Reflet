@@ -424,6 +424,19 @@ void main()
         vec4 visiteur = texelFetch(sTD2DInputs[0], ivec2(i, 6), 0);
         float distance_au_repere = length(sol - visiteur.xy);
         if (visiteur.z < 0.5 || distance_au_repere > 26.0) continue;
+        if (uTemps.z > 0.5)
+        {
+            // Au mur : la lumière qui se charge dans la main tendue. Elle grossit, s'avive et vibre jusqu'à se détacher
+            float charge = clamp(visiteur.w, 0.0, 1.0);
+            float rayon = 1.5 + 5.0 * charge;
+            float vibre = 1.0 + 0.25 * charge * sin(uTemps.x * (8.0 + 22.0 * charge));
+            float globe = exp(-distance_au_repere * distance_au_repere / (rayon * rayon * vibre));
+            float age_m = fract(uTemps.x * (0.8 + 2.0 * charge) + float(i) * 0.37);
+            // Des anneaux qui se resserrent vers la main : la lumière est aspirée vers elle
+            float aspire = smoothstep(1.2, 0.0, abs(distance_au_repere - 22.0 * (1.0 - age_m))) * age_m * charge;
+            lumiere += eclat_du_repere * (1.4 * globe * (0.3 + charge) + 0.5 * aspire);
+            continue;
+        }
         float coeur = exp(-distance_au_repere * distance_au_repere / 6.0);
         float anneau = smoothstep(1.6, 0.0, abs(distance_au_repere - 6.5));
         float age = fract(uTemps.x * 0.5 + float(i) * 0.37);

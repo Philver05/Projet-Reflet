@@ -13,6 +13,10 @@ FLOU_MASQUE = globals().get('FLOU_MASQUE', 3)
 MEANDRE = globals().get('MEANDRE', 0.02)
 TOUR_DU_COURANT = globals().get('TOUR_DU_COURANT', 180.0)
 TENUE = globals().get('TENUE', 0.965)
+# Vitesse donnée aux grains au cœur d'un jet de la main, en pixels de 512 par image (la dérive en fait moins d'un)
+JET = globals().get('JET', 3.5)
+# Éclat d'un grain porté par le jet (le fond en a 0,05 au plus)
+JET_ECLAT = globals().get('JET_ECLAT', 0.35)
 ECLAT_DE_BASE = globals().get('ECLAT_DE_BASE', 0.05)
 TAILLE_GRAIN = globals().get('TAILLE_GRAIN', 0.0015)
 
@@ -151,6 +155,24 @@ masque = obtenir('lg_masque', blurTOP)
 masque.inputConnectors[0].connect(pese)
 regler(masque, 'size', FLOU_MASQUE)
 
+# 1 bis. Les jets : au mur, un courant de lumière jaillit de chaque main tendue (vivant_meneur.py remplit JETS).
+# Une ligne de 8 places : x, y du départ (part de l'image), puis direction × force. Vide au sol
+jets = obtenir('lg_jets', scriptTOP)
+regler(jets, 'outputresolution', 'custom')
+regler(jets, 'resolutionw', 8)
+regler(jets, 'resolutionh', 1)
+regler(jets, 'format', 'rgba32float')
+jets.par.callbacks.eval().text = '''import numpy as np
+VIDE = np.zeros((1, 8, 4), dtype=np.float32)
+
+
+def onCook(scriptOp):
+    meneur = op('sc_meneur')
+    tableau = getattr(meneur.module, 'JETS', None) if meneur is not None else None
+    scriptOp.copyNumpyArray(tableau if tableau is not None else VIDE)
+    return
+'''
+
 # 2. Courant : une dérive calme qui contourne les personnes sans se vider derrière elles.
 # La vitesse est tirée d'une fonction de courant (elle en est la pente, tournée d'un quart de tour) : rien ne s'y crée
 # ni ne s'y perd, donc les grains qui s'écartent devant une personne se rejoignent derrière elle, sans sillage vide.
@@ -159,6 +181,7 @@ courant = shader('lg_courant', FOND_DU_COURANT + f'''#define SIMULATION {1 if SI
 #define COURANT {float(COURANT)}
 #define GAIN_MASQUE {float(GAIN_MASQUE)}
 #define HAUTEUR_COURANT 288.0
+#define JET {float(JET)}
 uniform vec4 uTemps;
 out vec4 fragColor;
 
@@ -196,9 +219,29 @@ void main()
     float vers_le_haut = fonction_de_courant(uv + vec2(0.0, pas.y)) - fonction_de_courant(uv - vec2(0.0, pas.y));
     float vers_la_droite = fonction_de_courant(uv + vec2(pas.x, 0.0)) - fonction_de_courant(uv - vec2(pas.x, 0.0));
     vec2 vitesse = vec2(vers_le_haut, -vers_la_droite) / 4.0;
-    fragColor = TDOutputSwizzle(vec4(vitesse, obstacle(uv).x, 1.0));
+    // Les jets des mains : un fleuve de lumière qui part de la main, s'élargit et s'épuise en traversant le mur.
+    // Alpha = force du jet ici, qui éveille les grains qu'il porte (ils deviennent clairs)
+    float porte = 0.0;
+    for (int i = 0; i < 8; i++)
+    {{
+        vec4 jet = texelFetch(sTD2DInputs[1], ivec2(i, 0), 0);
+        float force = length(jet.zw);
+        if (force < 0.001) continue;
+        vec2 sens = jet.zw / force;
+        vec2 ecart = (uv - jet.xy) * vec2(1.0, {PROPORTION});
+        // Le sol (320 × 180) et l'image (512 × 288) ont les mêmes proportions : le sens se lit tel quel
+        float le_long = dot(ecart, sens);
+        float en_travers = dot(ecart, vec2(-sens.y, sens.x));
+        float largeur = 0.012 + 0.09 * max(le_long, 0.0);
+        float poids = smoothstep(-0.02, 0.03, le_long) * exp(-max(le_long, 0.0) * 1.4) * exp(-en_travers * en_travers / (largeur * largeur));
+        // Le jet ondule doucement, comme un ruban
+        vec2 travers = vec2(-sens.y, sens.x) * sin(le_long * 22.0 - uTemps.x * 3.0) * 0.35;
+        vitesse += (sens + travers) * JET * force * poids;
+        porte = max(porte, poids * min(force, 1.0));
+    }}
+    fragColor = TDOutputSwizzle(vec4(vitesse, obstacle(uv).x, porte));
 }}
-''', (masque,), (512, 288, 'rgba16float'))
+''', (masque, jets), (512, 288, 'rgba16float'))
 
 # 3. Grains : une position par pixel, déplacée par le courant. Alpha à 0 = grain à semer
 semis = obtenir('lg_grains_semis', constantTOP)
@@ -220,9 +263,10 @@ void main()
     }
     // Un grain qui sort par un bord rentre par le bord opposé : aucun bord ne se vide, quel que soit le sens du courant
     if (dehors) etat.xy = fract(etat.xy);
-    vec3 champ = texture(sTD2DInputs[1], etat.xy).xyz;
+    vec4 champ = texture(sTD2DInputs[1], etat.xy);
     vec2 position = etat.xy + champ.xy * vec2(1.0 / 512.0, 1.0 / 288.0);
-    float eveil = max(etat.z * 0.8, smoothstep(0.1, 0.6, champ.z));
+    // Éveillé par une personne toute proche ou porté par le jet d'une main : le grain devient clair, puis s'apaise
+    float eveil = max(max(etat.z * 0.8, smoothstep(0.1, 0.6, champ.z)), smoothstep(0.05, 0.5, champ.w));
     fragColor = TDOutputSwizzle(vec4(position, eveil, 1.0));
 }
 ''', (grains_retour, courant), (GRAINS_L, GRAINS_H, 'rgba32float'))
@@ -231,6 +275,7 @@ regler(grains_retour, 'top', grains.name)
 # 4. Teinte de chaque grain : couleur profonde au calme, presque blanche là où le courant est bousculé.
 # La palette glisse de l'eau (bleu) à la lave (rouge orangé) avec la chaleur
 teinte = shader('lg_teinte', HASARD + f'''#define ECLAT_DE_BASE {float(ECLAT_DE_BASE)}
+#define JET_ECLAT {float(JET_ECLAT)}
 uniform vec4 uTemps;
 out vec4 fragColor;
 void main()
@@ -241,11 +286,14 @@ void main()
     vec4 grain = texelFetch(sTD2DInputs[0], ivec2(gl_FragCoord.xy), 0);
     float eveil = grain.z;
     // Un grain pris sous une personne n'avance plus et laisserait un point fixe : il s'éteint tant qu'il y reste
-    float libre = 1.0 - smoothstep(0.55, 0.85, texture(sTD2DInputs[1], grain.xy).z);
+    vec4 champ = texture(sTD2DInputs[1], grain.xy);
+    float libre = 1.0 - smoothstep(0.55, 0.85, champ.z);
     float tirage = hasard(vec3(gl_FragCoord.xy, 3.0));
     float eclat = pow(tirage, 5.0);
     vec3 couleur = mix(calme, vif, eveil);
-    fragColor = TDOutputSwizzle(vec4(couleur * libre * (ECLAT_DE_BASE * (0.3 + eclat * 2.0) + eveil * 0.01 * (0.4 + tirage)), 1.0));
+    // Porté par le jet d'une main, le grain brille : le courant devient un fleuve de lumière
+    float jet = smoothstep(0.03, 0.6, champ.w);
+    fragColor = TDOutputSwizzle(vec4(couleur * libre * (ECLAT_DE_BASE * (0.3 + eclat * 2.0) + eveil * 0.01 * (0.4 + tirage) + jet * JET_ECLAT * (0.3 + tirage)), 1.0));
 }}
 ''', (grains, courant), (GRAINS_L, GRAINS_H, 'rgba16float'))
 
@@ -326,7 +374,7 @@ void main()
 }
 ''', (traine, halo, courant), (LARGEUR, HAUTEUR, 'rgba16float'))
 
-noeuds = (reduit, pese, masque, courant, semis, grains_retour, grains, teinte, matiere, geo, camera, rendu, traine_retour, traine, halo, finale)
+noeuds = (reduit, pese, masque, jets, courant, semis, grains_retour, grains, teinte, matiere, geo, camera, rendu, traine_retour, traine, halo, finale)
 for i, noeud in enumerate(noeuds):
     noeud.nodeX = fenetre.nodeX - 2400 + 170 * i
     noeud.nodeY = fenetre.nodeY - 900

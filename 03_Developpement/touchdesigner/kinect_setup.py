@@ -24,6 +24,12 @@ LISSAGE = globals().get('LISSAGE', 5)
 MIROIR = globals().get('MIROIR', MODE == 'mur')
 # En dessous de cette distance de la Kinect, on n'est pas vu : trop près, la silhouette devient géante. 0 = pas de limite
 DISTANCE_DE_JEU_MIN_MM = globals().get('DISTANCE_DE_JEU_MIN_MM', 2000 if MODE == 'mur' else 0)
+# Fond sans mesure tenu pour très loin. De face : le fond de salle est hors de portée. Au sol : un sol noir
+# (hall du cégep, 1er déc.) absorbe l'infrarouge et n'a pas de mesure, une personne dessus ne serait pas vue.
+# True = très loin (1). Un nombre = distance du sol en part de DISTANCE_MAX_MM (0.75 au hall) : le sol qui clignote
+# entre mesuré et non mesuré ne compte alors pas comme une présence
+DECOR_LOIN = globals().get('DECOR_LOIN', MODE == 'mur')
+DISTANCE_DU_FOND = 1.0 if DECOR_LOIN is True else float(DECOR_LOIN or 0)
 IMAGES_AVANT_ALLUMAGE = 120
 # Hauteur de la bande de 512 pixels de large gardée pour une projection en 16:9
 CADRE_H = 288
@@ -154,7 +160,8 @@ regler(fond_retour, 'top', fond.name)
 # les mesures y clignotent et feraient de fausses présences
 brut = creer_shader('kn_brut', f'''#define ECART_MIN {float(ECART_MIN)}
 #define MIROIR {1 if MIROIR else 0}
-#define DECOR_LOIN {1 if MODE == 'mur' else 0}
+#define DECOR_LOIN {1 if DECOR_LOIN else 0}
+#define DISTANCE_DU_FOND {DISTANCE_DU_FOND}
 #define TROP_PRES {DISTANCE_DE_JEU_MIN_MM / DISTANCE_MAX_MM}
 out vec4 fragColor;
 void main()
@@ -168,7 +175,7 @@ void main()
 #if DECOR_LOIN
     // De face, le fond de la salle est hors de portée et n'a pas de mesure : on le tient pour très loin,
     // sinon une personne devant ce fond ne serait pas vue
-    if (distance_decor <= 0.01) distance_decor = 1.0;
+    if (distance_decor <= 0.01) distance_decor = DISTANCE_DU_FOND;
 #endif
     bool mesure_valide = distance_ici > 0.03 && distance_ici > TROP_PRES && distance_decor > 0.01;
     // Les bords de l'image de profondeur sont peu fiables

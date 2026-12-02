@@ -8,7 +8,7 @@ exec(open(project.folder + '/film_etiquettes.py', encoding='utf-8').read())
 LARGEUR, HAUTEUR = 1280, 682
 # Texte, puis position de son coin haut gauche en pixels
 ETIQUETTES = [('Couleur (Kinect)', 12, 12), ('Profondeur (Kinect)', 440, 12), ('Masque des personnes', 866, 12),
-              ('Mur filmé par la GoPro', 12, 334), ('Image calculée', 652, 334)]
+              ('Le mur, vu du public', 12, 334), ('Image calculée', 652, 334)]
 
 reseau = op('/project1')
 fusion = reseau.create(compositeTOP, 'etq_fusion')

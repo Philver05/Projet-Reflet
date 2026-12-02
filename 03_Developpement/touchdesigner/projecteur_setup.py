@@ -5,7 +5,9 @@ exec(open(project.folder + '/projecteur_setup.py', encoding='utf-8').read())
 Pour fermer : op('/project1/window1').par.winclose.pulse()
 """
 
-IMAGE_A_PROJETER = globals().get('IMAGE_A_PROJETER', 'lg_finale')
+# La scène complète (lignes, animaux, silhouette de lumière). lg_finale ne porte que les lignes : projetée seule,
+# on ne voyait aucun animal au mur (hall, 1er déc.)
+IMAGE_A_PROJETER = globals().get('IMAGE_A_PROJETER', 'sc_scene' if op('/project1/sc_scene') is not None else 'lg_finale')
 # Salle allumée : l'image sombre de Reflet disparaît au sol. On l'éclaircit avant de la projeter
 SALLE_ALLUMEE = globals().get('SALLE_ALLUMEE', False)
 

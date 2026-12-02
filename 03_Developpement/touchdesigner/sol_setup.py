@@ -11,7 +11,9 @@ Pour abandonner : op('/project1/cal_meneur').destroy() puis relancer projecteur_
 
 # Les quatre points, en part de l'image projetée (0,0 = en bas à gauche)
 POINTS = globals().get('POINTS', ((0.2, 0.25), (0.8, 0.25), (0.8, 0.75), (0.2, 0.75)))
-SORTIE_APRES = globals().get('SORTIE_APRES', 'lg_finale')
+SORTIE_APRES = globals().get('SORTIE_APRES', 'sc_scene' if op('/project1/sc_scene') is not None else 'lg_finale')
+# Images d'immobilité avant de relever un point (180 = 3 s). À 100, une pause en chemin était prise pour un point
+IMAGES_DE_REPOS = globals().get('IMAGES_DE_REPOS', 180)
 
 reseau = op('/project1')
 for nom in ('cal_meneur', 'cal_vue', 'cal_vue_code'):
@@ -33,7 +35,7 @@ import numpy as np
 POINTS = {tuple(POINTS)!r}
 SORTIE_APRES = {SORTIE_APRES!r}
 ETAT = {{'rang': -1, 'releves': [], 'ancre': None, 'repos': 0}}
-IMAGES_DE_REPOS = 100
+IMAGES_DE_REPOS = {IMAGES_DE_REPOS}
 SURFACE_MIN = 1500
 
 

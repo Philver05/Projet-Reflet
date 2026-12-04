@@ -27,3 +27,4 @@ Thumbs.db
 # Copies du suivi des heures et journal continu de séance (journal_setup.py) : locaux
 .claude/heures.local.csv*
 03_Developpement/touchdesigner/pont/journal.csv
+03_Developpement/touchdesigner/pont/claps.csv

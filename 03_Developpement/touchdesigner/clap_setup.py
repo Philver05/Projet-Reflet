@@ -11,9 +11,13 @@ Réglages en direct : op('/project1/cl_ecoute').module.SEUIL = 0.2
 Niveaux entendus : print(op('/project1/cl_ecoute').module.ETAT)
 Onde de choc à la main, sans clap : op('/project1/fe_bulles_meneur').module.choc()
 Couper : op('/project1/cl_ecoute').par.active = False
+Chaque onde lancée est notée dans pont/claps.csv (heure, crête, bruit de fond) pour juger la sensibilité après coup.
+
+Essai réel du 4 déc. au hall : 59 ondes en moins de cinq minutes avec un seuil de 0,04, trop pour que l'onde reste un
+événement. Les sons de Philippe montaient de 0,15 à 0,5. Seuil passé à 0,12, repos de deux secondes entre deux ondes.
 """
 
-SEUIL = globals().get('SEUIL', 0.04)
+SEUIL = globals().get('SEUIL', 0.12)
 RAPPORT = globals().get('RAPPORT', 8.0)
 
 reseau = op('/project1')
@@ -33,12 +37,13 @@ for identifiant, libelle in zip(micro.par.device.menuNames, micro.par.device.men
 micro.par.active = True
 
 ecoute = reseau.create(executeDAT, 'cl_ecoute')
-ecoute.text = f'''import numpy as np
+ecoute.text = f'''import time
+import numpy as np
 
 SEUIL = {SEUIL}
 RAPPORT = {RAPPORT}
-# Après une onde, on n'en relance pas avant une seconde : l'écho et le son du choc lui-même ne comptent pas
-IMAGES_DE_REPOS = 60
+# Après une onde, on n'en relance pas avant deux secondes : l'écho et le son du choc lui-même ne comptent pas
+IMAGES_DE_REPOS = 120
 ETAT = {{'fond': 0.01, 'crete': 0.0, 'crete_max': 0.0, 'repos': 0, 'claps': 0}}
 
 
@@ -54,6 +59,8 @@ def onFrameStart(frame):
     if crete > SEUIL and crete > RAPPORT * ETAT['fond'] and ETAT['repos'] == 0:
         ETAT['repos'] = IMAGES_DE_REPOS
         ETAT['claps'] += 1
+        with open(project.folder + '/pont/claps.csv', 'a') as f:
+            f.write(time.strftime('%H:%M:%S') + ';' + str(round(crete, 3)) + ';' + str(round(ETAT['fond'], 4)) + chr(10))
         # Plus le clap est fort, plus l'onde est forte
         op('fe_bulles_meneur').module.choc(force=min(1.0, 0.6 + crete))
     # Le bruit de fond suit lentement le niveau moyen (deux secondes environ), sans compter les claps eux-mêmes

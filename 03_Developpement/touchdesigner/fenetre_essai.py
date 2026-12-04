@@ -685,6 +685,11 @@ ATTENTE_DOREE = (60 * 12, 60 * 22)
 # Sans personne pendant deux minutes, le décor revient à l'aquarium
 IMAGES_AVANT_RETOUR = 60 * 120
 CHOC = {'x': 0.0, 'y': 0.0, 'age': -1.0, 'force': 0.0, 'creve': False, 'sons': 0}
+# L'aquarium ne laisse personne attendre. Quand quelqu'un est là sans rien percer, il vient le chercher :
+# après 5 s les bulles dérivent vers lui, après 8 s la bulle dorée arrive tout de suite près de lui, après 15 s une
+# onde part de son corps et une salve de bulles monte autour de lui. Puis le cycle reprend tant qu'il ne perce rien
+CALME = {'images': 0, 'relances': 0, 'percees': 0}
+IMAGES_AVANT_DERIVE, IMAGES_AVANT_DOREE, IMAGES_AVANT_SALVE = 60 * 5, 60 * 8, 60 * 15
 
 
 def reglage(nom):
@@ -728,14 +733,33 @@ def ouvrir_le_final():
             b['eclat'] = 0.01
 
 
-def envoyer_une_doree():
-    # La bulle la plus près de revenir (ou la plus basse) devient la bulle dorée
+def envoyer_une_doree(pres_de=None, vite=True):
+    # La bulle la plus près de revenir (ou la plus basse) devient la bulle dorée. pres_de : elle naît à côté de ce x
     libres = [b for b in BULLES if b['eclat'] == 0 and not b['doree']]
     if not libres:
         return
     b = max(libres, key=lambda b: b['attente'])
     nouvelle(b)
     b.update({'doree': True, 'r': 0.15, 'v': 0.0022, 'z': -0.4})
+    if pres_de is not None:
+        b['x'] = borner(pres_de + random.choice((-0.45, 0.45)))
+        if vite:
+            b['v'] = 0.0035
+
+
+def borner(x):
+    limite = reglage('ecran_l') * 0.32
+    return max(-limite, min(limite, x))
+
+
+def salve(x, y):
+    # Une onde douce part du corps, et quatre bulles montent tout autour de lui, vite, à portée de main
+    choc(x, y, force=0.5, creve=False)
+    libres = [b for b in BULLES if not b['doree'] and b['eclat'] == 0][:4]
+    for rang, b in enumerate(libres):
+        nouvelle(b)
+        b.update({'x': borner(x + (-0.55, -0.3, 0.3, 0.55)[rang]), 'y': y - 0.5 - 0.15 * (rang % 2), 'v': 0.004, 'attente': 0})
+    CALME['relances'] += 1
 
 
 def touchee(bulle):
@@ -769,7 +793,9 @@ def onFrameStart(frame):
     elif not any(b['doree'] for b in BULLES):
         ETAT['attente_doree'] -= 1
         if ETAT['attente_doree'] <= 0:
-            envoyer_une_doree()
+            # Elle naît près du visiteur s'il y en a un : au bord de l'aquarium, elle repartait sans être vue
+            vu_ici = reglage('corps_vu') > 0.3
+            envoyer_une_doree(pres_de=reglage('corps_x') + random.uniform(-0.3, 0.3) if vu_ici else None, vite=False)
             ETAT['attente_doree'] = random.randint(*ATTENTE_DOREE)
     # L'onde de choc avance : une seconde et quart pour traverser l'aquarium
     if CHOC['age'] >= 0:
@@ -785,12 +811,29 @@ def onFrameStart(frame):
     ETAT['vide'] = 0 if reglage('vu') > 0.5 else ETAT['vide'] + 1
     if ETAT['vide'] == IMAGES_AVANT_RETOUR and ETAT['vers'] != 0:
         changer_d_ambiance(0)
+    # Quelqu'un est là et ne perce rien : l'aquarium vient le chercher
+    present = reglage('corps_vu') > 0.3
+    cx, cy = reglage('corps_x'), reglage('corps_y')
+    CALME['images'] = CALME['images'] + 1 if present else 0
+    if CALME['images'] == IMAGES_AVANT_DOREE and ETAT['final'] == 0 and not any(b['doree'] for b in BULLES):
+        envoyer_une_doree(pres_de=cx)
+        ETAT['attente_doree'] = random.randint(*ATTENTE_DOREE)
+        CALME['relances'] += 1
+    if CALME['images'] >= IMAGES_AVANT_SALVE:
+        salve(cx, cy)
+        CALME['images'] = IMAGES_AVANT_DERIVE
+    derive = CALME['images'] > IMAGES_AVANT_DERIVE
     for b in BULLES:
         if b['attente'] > 0:
             b['attente'] -= 1
             if b['attente'] == 0:
                 nouvelle(b)
             continue
+        if derive and b['eclat'] == 0:
+            b['x'] += max(-0.004, min(0.004, (cx - b['x']) * 0.006))
+        elif present and b['doree'] and b['eclat'] == 0 and abs(cx - b['x']) > 0.45:
+            # La bulle dorée suit le visiteur de loin : elle reste à portée de bras, sans se jeter sur lui
+            b['x'] += max(-0.003, min(0.003, (cx - b['x']) * 0.004))
         if b['eclat'] > 0:
             # Elle éclate en une demi-seconde, puis une autre la remplace un peu plus tard
             b['eclat'] += 1 / 30
@@ -802,8 +845,14 @@ def onFrameStart(frame):
         if b['y'] > surface - b['r']:
             # Arrivée à la surface sans être percée : elle crève toute seule, sans bruit
             b['eclat'] = 0.01
+            if b['doree']:
+                # Une bulle dorée manquée revient vite : on ne fait pas attendre le décor suivant
+                ETAT['attente_doree'] = 60 * 4
+                CALME['manquees'] = CALME.get('manquees', 0) + 1
         elif touchee(b):
             b['eclat'] = 0.01
+            CALME['images'] = 0
+            CALME['percees'] += 1
             if b['doree']:
                 # La bulle dorée percée : un éclair, une onde douce qui part d'elle, et le décor change
                 DOREES.append((b['x'], b['y']))

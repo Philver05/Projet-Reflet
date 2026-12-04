@@ -90,6 +90,9 @@ def lire(nom):
 
 
 def ecrire(nom, valeur):
+    # Une valeur qui s'éteint doucement finit si petite que le paramètre part à l'infini : zéro net en dessous
+    if abs(valeur) < 1e-6:
+        valeur = 0.0
     tableau = op('fe_reglages')
     for rang in range(24):
         if tableau.par[f'name{rang}'].eval() == nom:

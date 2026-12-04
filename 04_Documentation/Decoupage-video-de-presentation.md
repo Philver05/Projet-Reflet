@@ -61,3 +61,27 @@ Plan 5 seul : les perles, la bulle dorée percée, le décor qui bascule. Placé
 ## Ce que je ne peux pas juger
 
 Je ne vois pas le mouvement en continu et je n'entends pas. Les temps ci-dessus viennent d'images fixes et de mesures du son. Chaque coupe sera vérifiée sur une planche de raccords, et Philippe jugera le rythme et le son.
+
+## Premier jet de la version portfolio (4 déc., 56,6 s)
+
+Fichier : `captures/montage-portfolio-v1-4-dec.mp4` (ignoré par git). Recette : `recherches/video-de-presentation/monter.sh` et `texte.swift` (titre et carton). Planche de raccords : `recherches/video-de-presentation/raccords-portfolio-v1.jpg`.
+
+Les coupes sont calées sur les éclairs mesurés image par image (luminosité moyenne de chaque image), pas sur les temps estimés plus haut.
+
+| N° | Dans le film | Source | Ce qu'on voit | La coupe tombe sur |
+|---|---|---|---|---|
+| 1 | 0:00 à 0:02,8 | 75,5 à 78,3 | La supernova explose (éclair à 77,13) | Entrée sur la dernière montée, sortie quand l'éclair est retombé |
+| 2 | 0:02,8 à 0:13,7 | 84,4 à 95,3 | Aquarium seul, titre de 0,7 à 4,2 s, puis les ondes autour du corps (88,5, 91,5, 94,5) | Entrée quand la deuxième sculpture a fini de s'effacer, sortie après la troisième onde |
+| 3 | 0:13,7 à 0:24,2 | 108,0 à 118,5 | Lagon, bulle dorée (109), série (110,2), bulle dorée percée (112,0), abysses | Sortie avant l'entrée de la deuxième personne (119) |
+| 4 | 0:24,2 à 0:33,0 | 4,6 à 13,4 | À deux, bulle dorée de l'aurore percée (7,63), la nuit étoilée arrive | Entrée un peu avant la bulle dorée |
+| 5 | 0:32,6 à 0:46,6 | 65,6 à 79,6 | Bras ouverts, le cœur grandit, supernova (77,13), retour à l'aquarium | Fondu de 0,4 s depuis le plan 4 (ellipse dans le même décor) |
+| 6 | 0:46,6 à 0:52,6 | Cinq vues, 93 à 99 | Kinect, profondeur, masque, mur, image calculée | Coupe franche |
+| 7 | 0:52,6 à 0:56,6 | Carton | Titre, nom, outils, cégep | Fondu |
+
+Écarts avec le découpage proposé :
+- Le plan « bras ouverts » (0:50 à 0:57 de la prise) est retiré : le même geste ouvre déjà le plan de la montée. Une seule occurrence gardée.
+- Lagon et abysses se suivent dans la prise : un seul plan continu, le geste et sa conséquence sans coupe.
+- Titre, accueil et sculpture sont un seul plan continu, pour éviter trois coupes dans le même cadre. L'anneau de l'accueil ne se voit pas dans cette prise (la personne n'était pas sortie trois secondes) : on voit les ondes.
+- Le film fait 56,6 s au lieu de 70.
+
+À juger par Philippe (non vu en mouvement, non entendu) : le fondu entre les plans 4 et 5 superpose quatre silhouettes pendant 0,4 s ; le son est faible pour le web (-25,5 LUFS, crête -8,3 dBTP), non retouché ; le calage du son sur l'image.

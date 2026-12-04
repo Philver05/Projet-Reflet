@@ -85,3 +85,21 @@ Les coupes sont calées sur les éclairs mesurés image par image (luminosité m
 - Le film fait 56,6 s au lieu de 70.
 
 À juger par Philippe (non vu en mouvement, non entendu) : le fondu entre les plans 4 et 5 superpose quatre silhouettes pendant 0,4 s ; le son est faible pour le web (-25,5 LUFS, crête -8,3 dBTP), non retouché ; le calage du son sur l'image.
+
+## Boucle GitHub, premier jet (4 déc.)
+
+`captures/boucle-github-v1-4-dec.gif` : 8 s, 560 px de large, 12 images par seconde, 7,1 Mo, muette. Source : 107,6 à 115,6 s de la prise (perles du lagon, série, bulle dorée percée à 112,0, abysses). Pas encore placée dans le README : à valider par Philippe. Le retour de la fin (abysses) au début (lagon) est une coupe franche.
+
+## Version classe, premier jet (4 déc., 2 min 05)
+
+`captures/montage-classe-v1-4-dec.mp4` (ignoré par git). Recette : `recherches/video-de-presentation/classe.sh`.
+
+| N° | Dans le film | Contenu |
+|---|---|---|
+| 1 | 0:00 à 0:47 | La version portfolio, sans ses cinq vues ni son carton |
+| 2 | 0:47 à 1:20 | Carton « Les coulisses », puis les cinq vues en continu (84,4 à 114,4 s de la prise) avec le son |
+| 3 | 1:20 à 1:31 | Carton « Octobre », puis `rendu/reflet-test-mur.gif` (8 s, muet) |
+| 4 | 1:31 à 1:58 | Carton « Novembre », puis `eau-vers-lave-16-nov.mp4` (3,5 à 17,5 s) et `jeu-des-animaux-16-nov.mp4` (6 à 16 s), muets |
+| 5 | 1:58 à 2:05 | Carton « Décembre », carton de signature |
+
+Limites connues : la partie « deux essais ratés et leur correction » n'est pas montée, aucune image n'existe de l'aquarium devenu blanc ni du son d'avant. Les extraits de novembre sont des films à cinq vues, l'image calculée y est petite. L'extrait d'octobre montre une personne de dos devant le mur : accord à vérifier avant toute diffusion hors de la classe. Rien n'est jugé en mouvement ni à l'oreille.

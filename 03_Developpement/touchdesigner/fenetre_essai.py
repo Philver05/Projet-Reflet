@@ -602,13 +602,15 @@ void main()
         {
             // L'éclatement : un anneau qui s'élargit et pâlit, et huit gouttelettes projetées
             float age = e.x;
-            float anneau = smoothstep(0.012, 0.0, abs(d - b.w * (1.0 + 2.2 * age))) * (1.0 - age);
+            // Dans une série, chaque éclat est plus grand et plus vif que le précédent (e.w : de 0,2 à 1)
+            float elan = e.w;
+            float anneau = smoothstep(0.012 + 0.012 * elan, 0.0, abs(d - b.w * (1.0 + (2.2 + 2.5 * elan) * age))) * (1.0 - age) * (1.0 + 1.5 * elan);
             float gouttes = 0.0;
             for (int g = 0; g < 8; g++)
             {
                 float a = float(g) * 0.785 + 0.3;
-                vec2 pos = vec2(cos(a), sin(a)) * b.w * (1.0 + 3.0 * age) + vec2(0.0, -0.1 * age * age);
-                gouttes += smoothstep(0.012, 0.0, length(ecart - pos)) * (1.0 - age);
+                vec2 pos = vec2(cos(a), sin(a)) * b.w * (1.0 + (3.0 + 4.0 * elan) * age) + vec2(0.0, -0.1 * age * age);
+                gouttes += smoothstep(0.012 + 0.01 * elan, 0.0, length(ecart - pos)) * (1.0 - age) * (1.0 + 1.5 * elan);
             }
             vec3 teinte_eclat = doree ? vec3(2.6, 1.7, 0.45) : chauffe(vec3(0.8, 1.0, 1.0), vec3(1.8, 0.9, 0.3));
             // L'éclat prend la couleur du décor : turquoise dans les abysses, vert dans l'aurore, or dans la nuit
@@ -689,6 +691,13 @@ CHOC = {'x': 0.0, 'y': 0.0, 'age': -1.0, 'force': 0.0, 'creve': False, 'sons': 0
 # après 5 s les bulles dérivent vers lui, après 8 s la bulle dorée arrive tout de suite près de lui, après 15 s une
 # onde part de son corps et une salve de bulles monte autour de lui. Puis le cycle reprend tant qu'il ne perce rien
 CALME = {'images': 0, 'relances': 0, 'percees': 0}
+# La série : percer des bulles coup sur coup (moins d'une seconde et demie entre deux) fait monter les notes et
+# grossir les éclats. La cinquième bulle de la série déclenche une récompense : une onde de lumière part de la main,
+# un arpège sonne, et la prochaine bulle dorée arrive cinq secondes plus tôt. Puis la série repart de zéro
+SERIE = {'compte': 0, 'images': 999, 'reussies': 0}
+SERIES = []
+BULLES_PAR_SERIE = 5
+IMAGES_ENTRE_DEUX = 90
 IMAGES_AVANT_DERIVE, IMAGES_AVANT_DOREE, IMAGES_AVANT_SALVE = 60 * 5, 60 * 8, 60 * 15
 
 
@@ -700,7 +709,7 @@ def nouvelle(bulle, en_bas=True):
     l, h = reglage('ecran_l'), reglage('ecran_h')
     bulle.update({'x': random.uniform(-l * 0.32, l * 0.32), 'y': -h / 2 + 0.1 if en_bas else random.uniform(-h / 2, h / 2 - 0.4),
                   'z': random.uniform(-0.35, -0.75), 'r': random.uniform(0.07, 0.12), 'v': random.uniform(0.0016, 0.0028),
-                  'phase': random.random() * 6.28, 'eclat': 0.0, 'attente': 0, 'doree': False})
+                  'phase': random.random() * 6.28, 'eclat': 0.0, 'attente': 0, 'doree': False, 'serie': 0.0})
 
 
 def choc(x=None, y=None, force=1.0, creve=True):
@@ -823,6 +832,9 @@ def onFrameStart(frame):
         salve(cx, cy)
         CALME['images'] = IMAGES_AVANT_DERIVE
     derive = CALME['images'] > IMAGES_AVANT_DERIVE
+    SERIE['images'] += 1
+    if SERIE['images'] > IMAGES_ENTRE_DEUX:
+        SERIE['compte'] = 0
     for b in BULLES:
         if b['attente'] > 0:
             b['attente'] -= 1
@@ -863,7 +875,17 @@ def onFrameStart(frame):
                     changer_d_ambiance()
                     choc(b['x'], b['y'], force=0.6, creve=False)
             else:
-                CREVEES.append((b['x'], b['y']))
+                SERIE['compte'] += 1
+                SERIE['images'] = 0
+                b['serie'] = SERIE['compte'] / BULLES_PAR_SERIE
+                CREVEES.append((b['x'], b['y'], SERIE['compte'] - 1))
+                if SERIE['compte'] >= BULLES_PAR_SERIE:
+                    SERIE['compte'] = 0
+                    SERIE['reussies'] += 1
+                    SERIES.append((b['x'], b['y']))
+                    ETAT['eclair'] = max(ETAT['eclair'], 0.45)
+                    choc(b['x'], b['y'], force=0.8, creve=False)
+                    ETAT['attente_doree'] -= 60 * 5
         elif not b['doree'] and rayon_du_choc > math.hypot(b['x'] - CHOC['x'], b['y'] - CHOC['y']):
             # L'onde de choc crève les bulles qu'elle atteint (pas la dorée : elle se mérite). Trois sons au plus
             b['eclat'] = 0.01
@@ -875,7 +897,7 @@ def onFrameStart(frame):
         if b['attente'] > 0:
             continue
         DONNEES[0, k] = (b['x'], b['y'], b['z'], b['r'])
-        DONNEES[1, k] = (b['eclat'], 1.0, 1.0 if b['doree'] else 0.0, 0.0)
+        DONNEES[1, k] = (b['eclat'], 1.0, 1.0 if b['doree'] else 0.0, b.get('serie', 0.0) if b['eclat'] > 0 else 0.0)
     op('fe_bulles').cook(force=True)
     finale = op('fe_finale')
     if finale is not None:

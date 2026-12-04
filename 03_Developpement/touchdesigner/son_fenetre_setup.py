@@ -12,6 +12,8 @@ exec(open(project.folder + '/son_fenetre_setup.py', encoding='utf-8').read())
 - Chaque décor a le son de ses bulles, sur les mêmes trois notes (ré, fa dièse, la) : perle_ (lagon, kalimba),
   meduse_ (abysses, goutte grave), flocon_ (banquise, glockenspiel), voile_ (aurore, célesta), planete_ (nuit
   étoilée, cloche longue). Dans la lave et dans l'aquarium : eclat_.
+- Dans une série (bulles percées coup sur coup), les notes montent : ré, fa dièse, la, puis ré et fa dièse à
+  l'octave (le même fichier lu deux fois plus vite). serie_0 : l'arpège de la cinquième bulle.
 - final_0 et final_1 : l'ouverture du décor final (une montée puis un grand coup, et un scintillement long).
 - dore_0 : une bulle dorée percée, le décor change. choc_0 : l'onde de choc d'un clap (clap_setup.py).
 - apparition, dissolution, bascule_lave, bascule_eau : entrée, départ, changement d'état de l'aquarium.
@@ -25,7 +27,7 @@ reseau = op('/project1')
 DOSSIER = os.path.normpath(project.folder + '/../son/sons/fenetre')
 VOLUMES = {'fond': 0.6, 'geste': 0.35, 'bulle': 0.25, 'eclat': 0.5, 'apparition': 0.35, 'dissolution': 0.35, 'bascule': 0.4,
            'dore': 0.4, 'choc': 0.5, 'perle': 0.45, 'meduse': 0.6, 'flocon': 0.5, 'voile': 0.45, 'planete': 0.45,
-           'final': 0.6}
+           'final': 0.6, 'serie': 0.5}
 fichiers = sorted(glob.glob(DOSSIER + '/*.wav'))
 if not fichiers:
     raise RuntimeError('Aucun son dans ' + DOSSIER + ' : lancer fabriquer_ambiances_aquarium.py avant')
@@ -89,9 +91,10 @@ ETAT = {'present': False, 'absent': 999, 'vu': 0, 'chaud': False, 'avant': None,
 SONS_DES_BULLES = ('eclat', 'perle', 'meduse', 'flocon', 'voile', 'planete')
 
 
-def jouer(nom):
+def jouer(nom, vitesse=1.0):
     lecteur = op('sfe_' + nom)
     if lecteur is not None:
+        lecteur.par.speed = vitesse
         # Le point de reprise revient au début : il avait été mis à une seconde pour que le son reste muet à la
         # création, et tous les sons de moins d'une seconde restaient muets ensuite (trouvé le 4 déc.)
         lecteur.par.cuepoint = 0
@@ -137,9 +140,15 @@ def onFrameStart(frame):
     decor = op('fe_bulles_meneur').module.ETAT['vers']
     son_de_bulle = 'eclat' if chaleur > 0.5 else SONS_DES_BULLES[decor]
     while crevees:
-        crevees.pop()
-        jouer(son_de_bulle + '_' + str(ETAT['note'] % 3))
+        percee = crevees.pop()
+        # Une bulle percée à la main porte son rang dans la série : les rangs 3 et 4 sonnent à l'octave
+        rang = percee[2] if len(percee) > 2 else ETAT['note'] % 3
+        jouer(son_de_bulle + '_' + str(rang % 3), 2.0 if rang >= 3 else 1.0)
         ETAT['note'] += 1
+    series = op('fe_bulles_meneur').module.SERIES
+    while series:
+        series.pop()
+        jouer('serie_0')
     # L'ouverture du décor final : une montée, un grand coup et un long scintillement
     finals = op('fe_bulles_meneur').module.ETAT['finals']
     if ETAT['finals'] is not None and finals > ETAT['finals']:

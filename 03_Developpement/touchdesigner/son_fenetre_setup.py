@@ -6,6 +6,11 @@ Sons : ambiances par 03_Developpement/son/fabriquer_ambiances_aquarium.py, sons 
 exec(open(project.folder + '/son_fenetre_setup.py', encoding='utf-8').read())
 
 - fond_aquarium et fond_lave : boucles mélangées par la chaleur de l'aquarium. Les fonds du jeu des animaux se taisent.
+- Une ambiance par décor (fabriquer_ambiances_decors.py) : fond_lagon, fond_abysses, fond_banquise, fond_aurore,
+  fond_nuit. Elles se fondent l'une dans l'autre pendant le passage d'un décor au suivant (fe_sons règle les volumes).
+  Retour de Philippe le 4 déc. : « le son est le même partout, blouk, blouk, blouk ». Les petites bulles de la
+  sculpture, enfin audibles depuis la réparation de jouer(), sonnaient sans arrêt et dans tous les décors : elles
+  sont maintenant rares, plus douces, et ne jouent que dans l'aquarium.
 - geste_0 / geste_1 : un frôlement d'eau feutré quand le mouvement s'élance (un grand geste), pas en continu.
 - bulle_0 à bulle_5 : les petites bulles qui s'échappent de la sculpture, rares au repos, plus fréquentes en bougeant.
 - eclat_0 à eclat_2 : une bulle percée par le visiteur (fe_bulles_meneur), une note de la gamme.
@@ -26,7 +31,7 @@ import os
 
 reseau = op('/project1')
 DOSSIER = os.path.normpath(project.folder + '/../son/sons/fenetre')
-VOLUMES = {'fond': 0.6, 'geste': 0.35, 'bulle': 0.25, 'eclat': 0.5, 'apparition': 0.35, 'dissolution': 0.35, 'bascule': 0.4,
+VOLUMES = {'fond': 0.6, 'geste': 0.35, 'bulle': 0.14, 'eclat': 0.5, 'apparition': 0.35, 'dissolution': 0.35, 'bascule': 0.4,
            'dore': 0.4, 'choc': 0.5, 'perle': 0.45, 'meduse': 0.6, 'flocon': 0.5, 'voile': 0.45, 'planete': 0.45,
            'final': 0.6, 'serie': 0.5, 'supernova': 0.45}
 fichiers = sorted(glob.glob(DOSSIER + '/*.wav'))
@@ -58,7 +63,10 @@ for rang, fichier in enumerate(fichiers):
         lecteur.par.cuepulse.pulse()
 
 chaleur = "op('/project1/fe_reglages')['chaleur']"
-reseau.op('sfe_fond_aquarium').par.volume.expr = f"{VOLUMES['fond']} * (1 - {chaleur}) ** 0.5"
+# Les ambiances des décors partent muettes : fe_sons règle leur volume à chaque image, selon le décor et la chaleur
+for lecteur in lecteurs:
+    if lecteur.name.startswith('sfe_fond_') and lecteur.name not in ('sfe_fond_aquarium', 'sfe_fond_lave'):
+        lecteur.par.volume = 0
 reseau.op('sfe_fond_lave').par.volume.expr = f"{VOLUMES['fond']} * ({chaleur}) ** 0.5"
 # Les fonds du jeu des animaux (mer, éruption) se taisent : ils sonnaient trop « mer » pour un aquarium
 for nom in ('son_fond_eau', 'son_fond_lave'):
@@ -88,6 +96,9 @@ import random
 
 ETAT = {'present': False, 'absent': 999, 'vu': 0, 'chaud': False, 'avant': None, 'aire': 0.0, 'mouvement': 0.0,
         'elan': False, 'repos_geste': 0, 'note': 0, 'finals': None}
+# L'ambiance de chaque décor, dans l'ordre de AMBIANCES (fe_bulles_meneur), puis la nuit étoilée
+FONDS = ('fond_aquarium', 'fond_lagon', 'fond_abysses', 'fond_banquise', 'fond_aurore', 'fond_nuit')
+VOLUME_DES_FONDS = %s
 # Le son d'une bulle percée, selon le décor (même ordre que AMBIANCES dans fe_bulles_meneur, puis la nuit étoilée)
 SONS_DES_BULLES = ('eclat', 'perle', 'meduse', 'flocon', 'voile', 'planete')
 
@@ -133,8 +144,14 @@ def onFrameStart(frame):
     if ETAT['present'] and ETAT['absent'] > 90:
         ETAT['present'] = False
         jouer('dissolution')
-    # Les petites bulles de la sculpture : rares au repos, plus fréquentes en bougeant
-    if ETAT['present'] and random.random() < 0.006 + 0.03 * ETAT['mouvement']:
+    # L'ambiance du décor : chacune se fond dans la suivante pendant le passage, et la lave les couvre toutes
+    decors = op('fe_bulles_meneur').module.ETAT
+    for rang, nom in enumerate(FONDS):
+        poids = (1.0 - decors['passage'] if decors['depuis'] == rang else 0.0) + (decors['passage'] if decors['vers'] == rang else 0.0)
+        op('sfe_' + nom).par.volume = VOLUME_DES_FONDS * min(1.0, poids) ** 0.5 * (1.0 - chaleur) ** 0.5
+    # Les petites bulles de la sculpture : seulement dans l'aquarium, rares, un peu plus fréquentes en bougeant
+    dans_l_aquarium = decors['vers'] == 0 and chaleur < 0.5
+    if ETAT['present'] and dans_l_aquarium and random.random() < 0.002 + 0.006 * ETAT['mouvement']:
         jouer('bulle_' + str(random.randrange(6)))
     # Les bulles percées : une note de la gamme chacune, qui monte d'une bulle à la suivante
     crevees = op('fe_bulles_meneur').module.CREVEES
@@ -179,6 +196,7 @@ def onFrameStart(frame):
         jouer('bascule_eau')
     return
 '''
+sons.text = sons.text.replace('VOLUME_DES_FONDS = %s', 'VOLUME_DES_FONDS = ' + str(VOLUMES['fond']))
 sons.par.framestart = True
 sons.par.active = True
 print(len(lecteurs), 'sons de la fenêtre branchés, sortie :', reseau.op('son_sortie').par.active.eval())

@@ -9,6 +9,7 @@ exec(open(project.folder + '/son_fenetre_setup.py', encoding='utf-8').read())
 - geste_0 / geste_1 : un frôlement d'eau feutré quand le mouvement s'élance (un grand geste), pas en continu.
 - bulle_0 à bulle_5 : les petites bulles qui s'échappent de la sculpture, rares au repos, plus fréquentes en bougeant.
 - eclat_0 à eclat_2 : une bulle percée par le visiteur (fe_bulles_meneur), une note de la gamme.
+- dore_0 : une bulle dorée percée, le décor change. choc_0 : l'onde de choc d'un clap (clap_setup.py).
 - apparition, dissolution, bascule_lave, bascule_eau : entrée, départ, changement d'état de l'aquarium.
 Volume : op('/project1/son_volume').par.value0 ; couper : op('/project1/son_sortie').par.active = False
 """
@@ -18,7 +19,8 @@ import os
 
 reseau = op('/project1')
 DOSSIER = os.path.normpath(project.folder + '/../son/sons/fenetre')
-VOLUMES = {'fond': 0.6, 'geste': 0.35, 'bulle': 0.25, 'eclat': 0.5, 'apparition': 0.35, 'dissolution': 0.35, 'bascule': 0.4}
+VOLUMES = {'fond': 0.6, 'geste': 0.35, 'bulle': 0.25, 'eclat': 0.5, 'apparition': 0.35, 'dissolution': 0.35, 'bascule': 0.4,
+           'dore': 0.4, 'choc': 0.5}
 fichiers = sorted(glob.glob(DOSSIER + '/*.wav'))
 if not fichiers:
     raise RuntimeError('Aucun son dans ' + DOSSIER + ' : lancer fabriquer_ambiances_aquarium.py avant')
@@ -126,6 +128,14 @@ def onFrameStart(frame):
         crevees.pop()
         jouer('eclat_' + str(ETAT['note'] % 3))
         ETAT['note'] += 1
+    # La bulle dorée percée (un scintillement) et l'onde de choc d'un clap (un coup sourd)
+    module = op('fe_bulles_meneur').module
+    while module.DOREES:
+        module.DOREES.pop()
+        jouer('dore_0')
+    while module.CHOCS:
+        module.CHOCS.pop()
+        jouer('choc_0')
     # La bascule : vers la lave quand la chaleur passe le milieu en montant, vers l'eau en descendant
     if not ETAT['chaud'] and chaleur > 0.55:
         ETAT['chaud'] = True

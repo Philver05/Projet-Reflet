@@ -36,6 +36,8 @@ if FENETRE:
     op('/project1/sc_meneur').par.active = False
     # Le son du jeu des animaux se tait : son_fenetre_setup.py branche les sons de l'aquarium sur la même sortie
     exec(open(project.folder + '/son_fenetre_setup.py', encoding='utf-8').read(), dict(globals()))
+    # Le clap : le micro de la Kinect écoute la salle, un son bref et fort lance une onde de choc
+    exec(open(project.folder + '/clap_setup.py', encoding='utf-8').read(), dict(globals()))
     if op('/project1/kn_vue') is not None:
         op('/project1/kn_vue').par.winclose.pulse()
     op('/project1/window1').par.winop = '/project1/fe_finale'

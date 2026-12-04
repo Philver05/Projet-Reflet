@@ -9,6 +9,10 @@ exec(open(project.folder + '/son_fenetre_setup.py', encoding='utf-8').read())
 - geste_0 / geste_1 : un frôlement d'eau feutré quand le mouvement s'élance (un grand geste), pas en continu.
 - bulle_0 à bulle_5 : les petites bulles qui s'échappent de la sculpture, rares au repos, plus fréquentes en bougeant.
 - eclat_0 à eclat_2 : une bulle percée par le visiteur (fe_bulles_meneur), une note de la gamme.
+- Chaque décor a le son de ses bulles, sur les mêmes trois notes (ré, fa dièse, la) : perle_ (lagon, kalimba),
+  meduse_ (abysses, goutte grave), flocon_ (banquise, glockenspiel), voile_ (aurore, célesta), planete_ (nuit
+  étoilée, cloche longue). Dans la lave et dans l'aquarium : eclat_.
+- final_0 et final_1 : l'ouverture du décor final (une montée puis un grand coup, et un scintillement long).
 - dore_0 : une bulle dorée percée, le décor change. choc_0 : l'onde de choc d'un clap (clap_setup.py).
 - apparition, dissolution, bascule_lave, bascule_eau : entrée, départ, changement d'état de l'aquarium.
 Volume : op('/project1/son_volume').par.value0 ; couper : op('/project1/son_sortie').par.active = False
@@ -20,7 +24,8 @@ import os
 reseau = op('/project1')
 DOSSIER = os.path.normpath(project.folder + '/../son/sons/fenetre')
 VOLUMES = {'fond': 0.6, 'geste': 0.35, 'bulle': 0.25, 'eclat': 0.5, 'apparition': 0.35, 'dissolution': 0.35, 'bascule': 0.4,
-           'dore': 0.4, 'choc': 0.5}
+           'dore': 0.4, 'choc': 0.5, 'perle': 0.45, 'meduse': 0.6, 'flocon': 0.5, 'voile': 0.45, 'planete': 0.45,
+           'final': 0.6}
 fichiers = sorted(glob.glob(DOSSIER + '/*.wav'))
 if not fichiers:
     raise RuntimeError('Aucun son dans ' + DOSSIER + ' : lancer fabriquer_ambiances_aquarium.py avant')
@@ -79,12 +84,17 @@ sons.text = '''import math
 import random
 
 ETAT = {'present': False, 'absent': 999, 'vu': 0, 'chaud': False, 'avant': None, 'aire': 0.0, 'mouvement': 0.0,
-        'elan': False, 'repos_geste': 0, 'note': 0}
+        'elan': False, 'repos_geste': 0, 'note': 0, 'finals': None}
+# Le son d'une bulle percée, selon le décor (même ordre que AMBIANCES dans fe_bulles_meneur, puis la nuit étoilée)
+SONS_DES_BULLES = ('eclat', 'perle', 'meduse', 'flocon', 'voile', 'planete')
 
 
 def jouer(nom):
     lecteur = op('sfe_' + nom)
     if lecteur is not None:
+        # Le point de reprise revient au début : il avait été mis à une seconde pour que le son reste muet à la
+        # création, et tous les sons de moins d'une seconde restaient muets ensuite (trouvé le 4 déc.)
+        lecteur.par.cuepoint = 0
         lecteur.par.cuepulse.pulse()
 
 
@@ -124,10 +134,18 @@ def onFrameStart(frame):
         jouer('bulle_' + str(random.randrange(6)))
     # Les bulles percées : une note de la gamme chacune, qui monte d'une bulle à la suivante
     crevees = op('fe_bulles_meneur').module.CREVEES
+    decor = op('fe_bulles_meneur').module.ETAT['vers']
+    son_de_bulle = 'eclat' if chaleur > 0.5 else SONS_DES_BULLES[decor]
     while crevees:
         crevees.pop()
-        jouer('eclat_' + str(ETAT['note'] % 3))
+        jouer(son_de_bulle + '_' + str(ETAT['note'] % 3))
         ETAT['note'] += 1
+    # L'ouverture du décor final : une montée, un grand coup et un long scintillement
+    finals = op('fe_bulles_meneur').module.ETAT['finals']
+    if ETAT['finals'] is not None and finals > ETAT['finals']:
+        jouer('final_0')
+        jouer('final_1')
+    ETAT['finals'] = finals
     # La bulle dorée percée (un scintillement) et l'onde de choc d'un clap (un coup sourd)
     module = op('fe_bulles_meneur').module
     while module.DOREES:

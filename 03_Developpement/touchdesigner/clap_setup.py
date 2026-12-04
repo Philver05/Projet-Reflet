@@ -19,9 +19,13 @@ Deuxième essai : encore 28 ondes en deux minutes et demie, dont 18 juste au-des
 les unes des autres. Cause probable : le micro entend les sons de l'aquarium lui-même (bulles qui éclatent, coup de
 l'onde), et chaque onde en crève d'autres. Seuil passé à 0,2, et le micro reste sourd une seconde après chaque son
 que l'aquarium joue (bulle percée, bulle dorée, onde).
+Correction du même jour : cette cause était fausse. Les sons courts de l'aquarium étaient muets (voir jouer() dans
+son_fenetre_setup.py), et une fois réparés le micro ne les entend pas (crête de 0,003 pendant qu'ils jouent). Les
+ondes venaient donc des sons de Philippe, qui dit aimer les claps ainsi. Seuil remis à 0,12, surdité retirée sauf
+pendant le son d'ouverture du décor final.
 """
 
-SEUIL = globals().get('SEUIL', 0.2)
+SEUIL = globals().get('SEUIL', 0.12)
 RAPPORT = globals().get('RAPPORT', 8.0)
 
 reseau = op('/project1')
@@ -63,7 +67,8 @@ def onFrameStart(frame):
     ETAT['crete_max'] = max(ETAT['crete_max'] * 0.999, crete)
     ETAT['repos'] = max(0, ETAT['repos'] - 1)
     meneur = op('fe_bulles_meneur').module
-    if any(0 < b['eclat'] < 0.2 for b in meneur.BULLES) or 0 <= meneur.CHOC['age'] < 0.3:
+    # Le son d'ouverture du décor final dure cinq secondes : le micro reste sourd pendant ce temps
+    if meneur.ETAT['final'] > meneur.IMAGES_DU_FINAL - 300:
         ETAT['sourd'] = IMAGES_DE_SURDITE
     elif ETAT['sourd'] > 0:
         ETAT['sourd'] -= 1

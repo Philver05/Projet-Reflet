@@ -18,7 +18,9 @@ PORTEE = globals().get('DISTANCE_MAX_MM', 6000) / 1000
 # Part haute de l'image de la Kinect ignorée (le plafond), de 0 à 1 depuis le bas
 PLAFOND = globals().get('PLAFOND', 0.8)
 # L'image projetée : 1920 × 1200, donc 16:10
-LARGEUR, HAUTEUR = 1280, 800
+# 1152 × 720 depuis le 4 déc. : en 1280 × 800 le shader prenait 11 à 15 ms avec une personne devant (49 images par
+# seconde mesurées), contre 10 ms et 54 images par seconde ici. La différence ne se voit pas au mur
+LARGEUR, HAUTEUR = 1152, 720
 
 
 def recreer(nom, type_op):

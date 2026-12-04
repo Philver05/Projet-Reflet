@@ -558,7 +558,42 @@ void main()
             vec3 eau_bulle = chauffe(vec3(0.75, 1.0, 1.0), vec3(1.6, 0.8, 0.25));
             if (doree) { eau_bulle = vec3(2.4, 1.6, 0.4); irise = vec3(1.6, 1.1, 0.3) * (0.6 + 0.4 * irise.r); }
             float reflet = smoothstep(0.35 * b.w, 0.0, length(ecart - vec2(-0.35, 0.4) * b.w));
-            couleur += absorber(eau_bulle * (0.06 + 1.1 * bord) + irise * bord * 0.35 + vec3(1.0) * reflet * 0.9, tp * 0.5);
+            vec3 dessin = eau_bulle * (0.06 + 1.1 * bord) + irise * bord * 0.35 + vec3(1.0) * reflet * 0.9;
+            // Chaque décor a ses bulles à percer. La bulle dorée, elle, reste la même partout : on la reconnaît
+            if (!doree && lagon + abysses + banquise + aurore + cosmos > 0.001)
+            {
+                float rn = d / b.w, moi = float(i);
+                vec2 e1 = ecart / b.w;
+                float bombe = sqrt(max(0.0, 1.0 - rn * rn));
+                // Lagon : une perle nacrée, pleine, aux reflets changeants
+                vec3 perle = mix(vec3(0.95, 1.0, 0.95), vec3(0.25, 1.0, 0.85), rn) * (0.2 + 0.55 * bombe)
+                           + (0.5 + 0.5 * cos(vec3(0.0, 2.1, 4.2) + rn * 5.0 + angle + t * 0.5)) * 0.14 + vec3(1.0) * reflet * 0.9;
+                // Abysses : une méduse de lumière, un cœur qui bat, turquoise ou violet, et des filaments qui rayonnent
+                vec3 teinte_abysse = mix(vec3(0.1, 1.6, 1.4), vec3(0.9, 0.4, 1.8), step(0.5, hasard(moi * 3.3)));
+                float pouls = 0.6 + 0.4 * sin(t * 2.5 + moi * 1.7);
+                vec3 meduse = teinte_abysse * (exp(-rn * rn * 5.0) * 1.5 * pouls + 0.5 * pow(rn, 8.0)
+                            + pow(0.5 + 0.5 * cos(angle * 7.0 + t + moi), 6.0) * rn * (1.0 - rn) * 1.6);
+                // Banquise : un flocon, six branches fines et un petit hexagone, qui tourne lentement
+                float a6 = (fract((angle + t * 0.2 + moi) / 1.0472 + 0.5) - 0.5) * 1.0472;
+                float branche = smoothstep(0.045, 0.0, rn * abs(sin(a6))) * step(rn, 0.95);
+                float hexagone = smoothstep(0.04, 0.0, abs(rn * cos(a6) - 0.45));
+                float barbe = smoothstep(0.04, 0.0, abs(rn * abs(sin(a6)) - (0.75 - rn * cos(a6)) * 0.6)) * step(0.55, rn * cos(a6)) * step(rn, 0.95);
+                vec3 flocon_b = vec3(0.85, 0.95, 1.25) * (branche * 1.3 + hexagone * 0.7 + barbe * 0.9 + 0.35 * pow(rn, 10.0) + 0.04);
+                // Aurore : une bulle sombre où danse un voile vert et violet
+                vec3 voile_b = mix(vec3(0.1, 1.5, 0.55), vec3(0.9, 0.25, 1.4), 0.5 + 0.5 * sin(e1.x * 3.0 + t * 0.8 + moi))
+                             * (0.7 * bombe * pow(0.5 + 0.5 * sin(e1.x * 7.0 + sin(e1.y * 4.0 + t * 1.3) * 1.5 + moi), 2.0) + 0.8 * bord);
+                // Nuit étoilée : une petite planète, à bandes, éclairée d'un côté
+                vec3 teinte_planete = 0.62 + 0.3 * cos(vec3(0.0, 1.4, 2.6) + moi * 1.9);
+                float jour = clamp(dot(vec3(e1, bombe), normalize(vec3(-0.55, 0.5, 0.65))), 0.0, 1.0);
+                vec3 planete = teinte_planete * (0.8 + 0.2 * sin(e1.y * 9.0 + moi + 0.25 * sin(e1.x * 3.0))) * (0.05 + 1.3 * jour)
+                             + vec3(0.5, 0.7, 1.2) * pow(rn, 7.0) * 0.5;
+                dessin = mix(dessin, perle, lagon);
+                dessin = mix(dessin, meduse, abysses);
+                dessin = mix(dessin, flocon_b, banquise);
+                dessin = mix(dessin, voile_b, aurore);
+                dessin = mix(dessin, planete, cosmos);
+            }
+            couleur += absorber(dessin, tp * 0.5 * (1.0 - 0.8 * max(abysses, cosmos)));
         }
         else
         {
@@ -573,6 +608,9 @@ void main()
                 gouttes += smoothstep(0.012, 0.0, length(ecart - pos)) * (1.0 - age);
             }
             vec3 teinte_eclat = doree ? vec3(2.6, 1.7, 0.45) : chauffe(vec3(0.8, 1.0, 1.0), vec3(1.8, 0.9, 0.3));
+            // L'éclat prend la couleur du décor : turquoise dans les abysses, vert dans l'aurore, or dans la nuit
+            if (!doree)
+                teinte_eclat = mix(mix(mix(teinte_eclat, vec3(0.3, 2.2, 2.0), abysses), vec3(0.4, 2.0, 0.9), aurore), vec3(2.4, 1.7, 0.6), cosmos);
             couleur += absorber(teinte_eclat * (anneau * 1.2 + gouttes * 1.5), tp * 0.5);
         }
     }
@@ -738,7 +776,9 @@ def onFrameStart(frame):
     rayon_du_choc = CHOC['age'] * 4.5 if CHOC['age'] >= 0 and CHOC['creve'] else -1.0
     # Le décor : passage en deux secondes et demie, éclair doré qui retombe, retour à l'aquarium quand la salle est vide
     ETAT['passage'] = min(1.0, ETAT['passage'] + 1 / 150)
-    ETAT['eclair'] *= 0.95
+    # Ramené à zéro net : à force de multiplier, la valeur devenait si petite que le paramètre du shader partait à
+    # l'infini, et tout l'aquarium virait au blanc (4 déc., après deux heures de marche)
+    ETAT['eclair'] = ETAT['eclair'] * 0.95 if ETAT['eclair'] > 0.001 else 0.0
     ETAT['vide'] = 0 if reglage('vu') > 0.5 else ETAT['vide'] + 1
     if ETAT['vide'] == IMAGES_AVANT_RETOUR and ETAT['vers'] != 0:
         changer_d_ambiance(0)

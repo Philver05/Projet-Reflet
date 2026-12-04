@@ -224,6 +224,9 @@ uniform vec4 uCorps;
 uniform vec4 uAmbiance;
 // L'onde de choc (un clap, un cri, une bulle dorée) : x, y son centre en mètres, z son âge de 0 à 1, w sa force
 uniform vec4 uChoc;
+// Le décor final : x le nombre de repères allumés en haut de la vitre (un par décor traversé, de 0 à 4),
+// y vaut 1 pendant le décor final (les repères battent)
+uniform vec4 uFinal;
 
 // Bruit lisse en 3D, pour les vagues et les rayons
 float h3(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
@@ -261,6 +264,33 @@ vec3 absorber(vec3 c, float d) { return c * exp(-d * mix(vec3(0.75, 0.22, 0.13),
 // Une couleur d'eau, ou sa jumelle dans la lave
 vec3 chauffe(vec3 eau, vec3 lave) { return mix(eau, lave, DOSE); }
 
+// Le décor final : la vitre donne sur la nuit. Le ciel est à l'infini, il ne dépend que de la direction du regard :
+// en se déplaçant, on découvre un autre morceau de ciel, comme par une vraie fenêtre
+vec3 ciel(vec3 d, float t)
+{
+    vec2 a = d.xy / max(-d.z, 0.15);
+    vec3 c = vec3(0.004, 0.006, 0.02);
+    float n1 = bruit(vec3(a * 1.2 + vec2(t * 0.01, 0.0), 3.0)) * 0.6 + bruit(vec3(a * 3.1, t * 0.02)) * 0.4;
+    float n2 = bruit(vec3(a * 0.9 + 5.0, 9.0 + t * 0.015));
+    // Une nébuleuse violette et bleue, avec un cœur doré
+    // Des filaments plus fins et des bandes sombres la découpent, pour qu'elle ne soit pas un simple voile
+    float filament = 0.25 + 1.1 * pow(bruit(vec3(a * 5.5 + n1 * 1.5, 4.0 + t * 0.02)), 1.6);
+    c += mix(vec3(0.5, 0.1, 0.9), vec3(0.1, 0.5, 1.2), n2) * pow(smoothstep(0.4, 0.85, n1), 2.0) * filament * 0.9;
+    c += vec3(1.5, 0.85, 0.3) * pow(smoothstep(0.4, 0.8, n1 * n2 * 1.6), 2.0) * filament * 0.7;
+    // Trois couches d'étoiles, des plus grosses aux plus fines, qui scintillent chacune à son rythme
+    for (int i = 0; i < 3; i++)
+    {
+        float e = 18.0 + 22.0 * float(i);
+        vec2 cel = floor(a * e), dans = fract(a * e) - 0.5;
+        float n = hasard(cel.x * 37.0 + cel.y * 91.0 + float(i) * 13.0);
+        vec2 centre = (vec2(hasard(n * 5.3), hasard(n * 9.1)) - 0.5) * 0.7;
+        float etoile = smoothstep(0.09, 0.0, length(dans - centre)) * step(0.72, n);
+        float scint = 0.6 + 0.4 * sin(t * (1.0 + 3.0 * hasard(n * 2.0)) + n * 60.0);
+        c += mix(vec3(0.8, 0.9, 1.3), vec3(1.4, 1.1, 0.7), hasard(n * 17.0)) * etoile * scint * (2.2 - 0.6 * float(i));
+    }
+    return c;
+}
+
 void main()
 {
     vec2 uv = vUV.st;
@@ -270,10 +300,11 @@ void main()
     uv += DOSE * 0.0012 * vec2(sin(uv.y * 40.0 + t * 3.0), cos(uv.x * 30.0 + t * 2.5));
     // Les ambiances ouvertes par les bulles dorées : le poids de chacune, de 0 à 1. La lave les efface toutes
     float passage = smoothstep(0.0, 1.0, uAmbiance.z);
-    float POIDS[5];
-    for (int i = 0; i < 5; i++)
+    float POIDS[6];
+    for (int i = 0; i < 6; i++)
         POIDS[i] = (abs(uAmbiance.x - float(i)) < 0.5 ? 1.0 - passage : 0.0) + (abs(uAmbiance.y - float(i)) < 0.5 ? passage : 0.0);
     float lagon = POIDS[1] * (1.0 - DOSE), abysses = POIDS[2] * (1.0 - DOSE), banquise = POIDS[3] * (1.0 - DOSE), aurore = POIDS[4] * (1.0 - DOSE);
+    float cosmos = POIDS[5] * (1.0 - DOSE);
     // L'onde de choc : un anneau qui s'élargit depuis son centre et déforme l'image à son passage, et toute l'eau
     // qui tremble pendant le premier instant
     float onde_choc = 0.0;
@@ -292,6 +323,7 @@ void main()
     eau_claire = mix(eau_claire, vec3(0.02, 0.06, 0.2), abysses);
     eau_claire = mix(eau_claire, vec3(0.8, 0.95, 1.2), banquise);
     eau_claire = mix(eau_claire, vec3(0.12, 0.7, 0.4), aurore);
+    eau_claire = mix(eau_claire, vec3(0.05, 0.03, 0.12), cosmos);
     vec2 ecran = uBoite.xy;
     float P = uBoite.z;
     vec3 oeil = uOeil.xyz;
@@ -308,6 +340,15 @@ void main()
         float au_dessus = vitre.y - S;
         vec3 air = chauffe(vec3(0.008, 0.02, 0.025), vec3(0.03, 0.008, 0.0)) + chauffe(vec3(0.06, 0.15, 0.16), vec3(0.5, 0.12, 0.02)) * exp(-au_dessus * 14.0);
         air += chauffe(vec3(0.7, 1.0, 1.0), vec3(1.4, 0.7, 0.2)) * smoothstep(0.018, 0.0, au_dessus) * 0.9;
+        // Les quatre repères : un petit cercle par décor à traverser, qui s'allume en or une fois le décor ouvert
+        for (int i = 0; i < 4; i++)
+        {
+            float dr = length(vitre.xy - vec2((float(i) - 1.5) * 0.2, S + 0.115));
+            float allume = clamp(uFinal.x - float(i), 0.0, 1.0);
+            float bat = 1.0 + uFinal.y * 0.5 * sin(t * 4.0 + float(i) * 1.5);
+            air += vec3(0.25, 0.4, 0.45) * smoothstep(0.006, 0.0, abs(dr - 0.022)) * 0.5 * (1.0 - allume);
+            air += vec3(2.2, 1.4, 0.35) * (smoothstep(0.024, 0.012, dr) + 0.5 * exp(-dr * dr * 900.0)) * allume * bat;
+        }
         fragColor = TDOutputSwizzle(vec4(1.0 - exp(-air * 1.5), 1.0));
         return;
     }
@@ -367,6 +408,8 @@ void main()
     // Ce qu'on voit de la paroi, après la traversée de l'eau
     float traversee = tf;
     vec3 couleur = absorber(paroi, traversee * 0.9 + (S - q.y) * 0.25);
+    // Le décor final : les parois disparaissent, la vitre donne sur la nuit
+    if (cosmos > 0.001) couleur = mix(couleur, ciel(dir, t), cosmos);
     // Le ménisque : juste sous la surface, l'eau colle au verre et dessine un trait clair
     couleur += chauffe(vec3(0.5, 0.9, 1.0), vec3(1.4, 0.6, 0.15)) * smoothstep(0.03, 0.0, S - vitre.y) * 0.5;
 
@@ -384,7 +427,7 @@ void main()
         float eclat = (0.04 + 0.75 * rayon) * exp(-profondeur_ici * 0.45);
         diffuse += absorber(chauffe(eau_claire, vec3(1.3, 0.45, 0.08)), float(i) * longueur) * eclat * longueur;
     }
-    couleur += diffuse;
+    couleur += diffuse * (1.0 - 0.9 * cosmos);
 
     // La neige marine : des milliers de particules en suspension, à toutes les profondeurs
     for (int i = 0; i < 3; i++)
@@ -398,12 +441,14 @@ void main()
         float n = hasard(cellule.x * 31.0 + cellule.y * 17.0 + float(i) * 5.0);
         vec2 centre = vec2(hasard(n * 3.1), hasard(n * 7.7)) - 0.5 + 0.2 * vec2(sin(t * 0.3 + n * 9.0), cos(t * 0.2 + n * 5.0));
         // Abysses et banquise : bien plus de particules (le plancton qui luit, la neige qui tombe sous la glace)
-        float point = smoothstep(0.06, 0.0, length(dans - centre * 0.6)) * step(0.82 - 0.4 * abysses - 0.25 * banquise, n);
+        float point = smoothstep(0.06, 0.0, length(dans - centre * 0.6)) * step(0.82 - 0.4 * abysses - 0.25 * banquise - 0.3 * cosmos, n);
         // Dans les abysses, chaque particule est un être qui luit, turquoise ou violet, et qui pulse
         vec3 plancton = mix(vec3(0.1, 1.6, 1.4), vec3(0.9, 0.4, 1.8), step(0.5, hasard(n * 13.0))) * (0.35 + 0.65 * pow(0.5 + 0.5 * sin(t * 1.5 + n * 50.0), 2.0)) * 4.0;
         vec3 flocon = mix(mix(vec3(0.7, 0.9, 1.0), plancton, abysses), vec3(1.6, 1.8, 2.0), banquise);
+        // Dans le décor final : une poussière d'étoiles dorée, proche, qui glisse devant le ciel quand on bouge
+        flocon = mix(flocon, vec3(2.6, 2.0, 1.0) * (0.4 + 0.6 * pow(0.5 + 0.5 * sin(t * 2.0 + n * 50.0), 2.0)) * 3.0, cosmos);
         // Dans la lave, la neige marine devient une pluie de braises qui scintillent
-        couleur += absorber(chauffe(flocon, vec3(2.5, 1.0, 0.25) * (0.6 + 0.4 * sin(t * 6.0 + n * 40.0))), tp * mix(1.0, 0.25, abysses)) * point * 0.5;
+        couleur += absorber(chauffe(flocon, vec3(2.5, 1.0, 0.25) * (0.6 + 0.4 * sin(t * 6.0 + n * 40.0))), tp * mix(1.0, 0.25, min(1.0, abysses + cosmos))) * point * 0.5;
     }
 
     // Les bulles : des chapelets qui montent du sol en ondulant, avec un reflet et un bord brillant
@@ -424,7 +469,7 @@ void main()
         vec3 normale = normalize(vitre + dir * ts - centre);
         float bord = pow(1.0 - abs(dot(normale, -dir)), 3.0);
         float reflet = pow(max(dot(reflect(dir, normale), normalize(vec3(-0.3, 1.0, 0.4))), 0.0), 40.0);
-        couleur += absorber(chauffe(vec3(0.75, 1.0, 1.0), vec3(1.6, 0.7, 0.2)), ts * 0.6) * (1.3 * bord + 2.5 * reflet + 0.05);
+        couleur += absorber(chauffe(vec3(0.75, 1.0, 1.0), vec3(1.6, 0.7, 0.2)), ts * 0.6) * (1.3 * bord + 2.5 * reflet + 0.05) * (1.0 - 0.85 * cosmos);
     }
 
     // Ton reflet en sculpture de lignes : le corps est découpé en tranches de profondeur ; chaque tranche ne garde que
@@ -461,6 +506,8 @@ void main()
         // Dans les abysses, le corps est la seule grande lumière : une sculpture qui luit, turquoise
         fil = mix(fil, vec3(0.3, 2.4, 2.6), abysses);
         fil = mix(fil, vec3(0.5, 1.5, 0.9), aurore * 0.6);
+        // Dans le décor final, le corps devient une constellation : des fils d'or semés de points qui scintillent
+        fil = mix(fil, vec3(2.6, 1.8, 0.6) * (0.7 + 2.5 * pow(bruit(vec3(p.xy * 45.0, t * 2.0)), 4.0)), cosmos);
         vec3 lumiere_corps = fil * ligne * 0.55 * face + chauffe(vec3(0.85, 1.0, 1.0), vec3(1.8, 1.3, 0.7)) * bord * 0.9 + chauffe(vec3(0.12, 0.35, 0.42), vec3(0.6, 0.15, 0.02)) * 0.06;
         sculpture += absorber(lumiere_corps, tp * 0.5) * dans * c.g;
     }
@@ -585,7 +632,12 @@ DOREES = []
 CHOCS = []
 # Les ambiances que les bulles dorées ouvrent l'une après l'autre, avant de revenir à l'aquarium
 AMBIANCES = ('aquarium', 'lagon', 'abysses', 'banquise', 'aurore')
-ETAT = {'depuis': 0, 'vers': 0, 'passage': 1.0, 'eclair': 0.0, 'attente_doree': 60 * 15, 'vide': 0}
+ETAT = {'depuis': 0, 'vers': 0, 'passage': 1.0, 'eclair': 0.0, 'attente_doree': 60 * 15, 'vide': 0, 'final': 0,
+        'finals': 0}
+# Le décor final (la nuit étoilée) se mérite : il s'ouvre quand on perce la bulle dorée de l'aurore, donc après avoir
+# traversé les quatre décors. Il dure une minute, puis l'aquarium revient et le tour recommence
+FINAL = len(AMBIANCES)
+IMAGES_DU_FINAL = 60 * 60
 ATTENTE_DOREE = (60 * 25, 60 * 45)
 # Sans personne pendant deux minutes, le décor revient à l'aquarium
 IMAGES_AVANT_RETOUR = 60 * 120
@@ -617,6 +669,20 @@ def changer_d_ambiance(vers=None):
     ETAT['depuis'] = ETAT['vers']
     ETAT['vers'] = (ETAT['vers'] + 1) % len(AMBIANCES) if vers is None else vers
     ETAT['passage'] = 0.0
+    if ETAT['vers'] != FINAL:
+        ETAT['final'] = 0
+
+
+def ouvrir_le_final():
+    # La vitre cède : un grand éclair, une onde de choc qui part du milieu et crève toutes les bulles, la nuit s'ouvre
+    changer_d_ambiance(FINAL)
+    ETAT['final'] = IMAGES_DU_FINAL
+    ETAT['finals'] += 1
+    ETAT['eclair'] = 2.2
+    choc(0.0, 0.0, force=1.0, creve=True)
+    for b in BULLES:
+        if b['doree'] and b['eclat'] == 0:
+            b['eclat'] = 0.01
 
 
 def envoyer_une_doree():
@@ -651,7 +717,13 @@ def onFrameStart(frame):
     h = reglage('ecran_h')
     surface = h / 2 - 0.22
     # La bulle dorée : une seule à la fois, de temps en temps
-    if not any(b['doree'] for b in BULLES):
+    if ETAT['final'] > 0:
+        # Le décor final dure une minute, sans bulle dorée, puis l'aquarium revient
+        ETAT['final'] -= 1
+        if ETAT['final'] == 0:
+            changer_d_ambiance(0)
+            ETAT['attente_doree'] = 60 * 20
+    elif not any(b['doree'] for b in BULLES):
         ETAT['attente_doree'] -= 1
         if ETAT['attente_doree'] <= 0:
             envoyer_une_doree()
@@ -690,9 +762,12 @@ def onFrameStart(frame):
             if b['doree']:
                 # La bulle dorée percée : un éclair, une onde douce qui part d'elle, et le décor change
                 DOREES.append((b['x'], b['y']))
-                ETAT['eclair'] = 1.0
-                changer_d_ambiance()
-                choc(b['x'], b['y'], force=0.6, creve=False)
+                if ETAT['vers'] == FINAL - 1:
+                    ouvrir_le_final()
+                else:
+                    ETAT['eclair'] = 1.0
+                    changer_d_ambiance()
+                    choc(b['x'], b['y'], force=0.6, creve=False)
             else:
                 CREVEES.append((b['x'], b['y']))
         elif not b['doree'] and rayon_du_choc > math.hypot(b['x'] - CHOC['x'], b['y'] - CHOC['y']):
@@ -714,6 +789,10 @@ def onFrameStart(frame):
         finale.par.vec4valuez, finale.par.vec4valuew = ETAT['passage'], ETAT['eclair']
         finale.par.vec5valuex, finale.par.vec5valuey = CHOC['x'], CHOC['y']
         finale.par.vec5valuez, finale.par.vec5valuew = CHOC['age'], CHOC['force']
+        # Les repères : un par décor ouvert, quatre pendant le décor final, qui s'éteignent au retour à l'aquarium
+        avant, apres = min(ETAT['depuis'], FINAL - 1), min(ETAT['vers'], FINAL - 1)
+        finale.par.vec6valuex = avant + (apres - avant) * ETAT['passage']
+        finale.par.vec6valuey = 1.0 if ETAT['vers'] == FINAL else 0.0
     return
 """
 bulles_meneur.par.framestart = True
@@ -856,7 +935,7 @@ corps_lisse.inputConnectors[0].connect(corps)
 corps_lisse.par.size = 2
 finale.inputConnectors[1].connect(corps_lisse)
 finale.inputConnectors[2].connect(bulles_tex)
-finale.seq.vec.numBlocks = 6
+finale.seq.vec.numBlocks = 7
 finale.par.vec0name = 'uTemps'
 finale.par.vec0valuex.expr = 'absTime.seconds % 3600'
 finale.par.vec0valuey.expr = "op('fe_reglages')['chaleur']"
@@ -874,6 +953,7 @@ finale.par.vec4name = 'uAmbiance'
 finale.par.vec4valuez = 1
 finale.par.vec5name = 'uChoc'
 finale.par.vec5valuez = -1
+finale.par.vec6name = 'uFinal'
 
 for i, noeud in enumerate((reglages, suivi, finale)):
     noeud.nodeX, noeud.nodeY = -1600 + 200 * i, -3000

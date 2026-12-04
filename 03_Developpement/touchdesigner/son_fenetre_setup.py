@@ -14,6 +14,7 @@ exec(open(project.folder + '/son_fenetre_setup.py', encoding='utf-8').read())
   étoilée, cloche longue). Dans la lave et dans l'aquarium : eclat_.
 - Dans une série (bulles percées coup sur coup), les notes montent : ré, fa dièse, la, puis ré et fa dièse à
   l'octave (le même fichier lu deux fois plus vite). serie_0 : l'arpège de la cinquième bulle.
+- supernova_0 : la montée de quatre secondes avant la supernova qui clôt le décor final ; final_0 rejoue à l'explosion.
 - final_0 et final_1 : l'ouverture du décor final (une montée puis un grand coup, et un scintillement long).
 - dore_0 : une bulle dorée percée, le décor change. choc_0 : l'onde de choc d'un clap (clap_setup.py).
 - apparition, dissolution, bascule_lave, bascule_eau : entrée, départ, changement d'état de l'aquarium.
@@ -27,7 +28,7 @@ reseau = op('/project1')
 DOSSIER = os.path.normpath(project.folder + '/../son/sons/fenetre')
 VOLUMES = {'fond': 0.6, 'geste': 0.35, 'bulle': 0.25, 'eclat': 0.5, 'apparition': 0.35, 'dissolution': 0.35, 'bascule': 0.4,
            'dore': 0.4, 'choc': 0.5, 'perle': 0.45, 'meduse': 0.6, 'flocon': 0.5, 'voile': 0.45, 'planete': 0.45,
-           'final': 0.6, 'serie': 0.5}
+           'final': 0.6, 'serie': 0.5, 'supernova': 0.45}
 fichiers = sorted(glob.glob(DOSSIER + '/*.wav'))
 if not fichiers:
     raise RuntimeError('Aucun son dans ' + DOSSIER + ' : lancer fabriquer_ambiances_aquarium.py avant')
@@ -155,6 +156,12 @@ def onFrameStart(frame):
         jouer('final_0')
         jouer('final_1')
     ETAT['finals'] = finals
+    # La fin du décor final : la montée part quatre secondes avant la supernova, le grand coup tombe dessus
+    reste = op('fe_bulles_meneur').module.ETAT['final']
+    if reste == 240:
+        jouer('supernova_0')
+    elif reste == 36:
+        jouer('final_0')
     # La bulle dorée percée (un scintillement) et l'onde de choc d'un clap (un coup sourd)
     module = op('fe_bulles_meneur').module
     while module.DOREES:

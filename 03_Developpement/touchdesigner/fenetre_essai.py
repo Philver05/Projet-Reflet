@@ -228,7 +228,7 @@ uniform vec4 uAmbiance;
 // L'onde de choc (un clap, un cri, une bulle dorée) : x, y son centre en mètres, z son âge de 0 à 1, w sa force
 uniform vec4 uChoc;
 // Le décor final : x le nombre de repères allumés en haut de la vitre (un par décor traversé, de 0 à 4),
-// y vaut 1 pendant le décor final (les repères battent)
+// y vaut 1 pendant le décor final (les repères battent), z monte de 0 à 1 pendant ses dix dernières secondes
 uniform vec4 uFinal;
 
 // Bruit lisse en 3D, pour les vagues et les rayons
@@ -272,6 +272,9 @@ vec3 chauffe(vec3 eau, vec3 lave) { return mix(eau, lave, DOSE); }
 vec3 ciel(vec3 d, float t)
 {
     vec2 a = d.xy / max(-d.z, 0.15);
+    // La montée vers la supernova : le ciel est aspiré vers son milieu, les étoiles s'avivent
+    float montee = uFinal.z;
+    a *= 1.0 + 0.6 * montee * montee;
     vec3 c = vec3(0.004, 0.006, 0.02);
     float n1 = bruit(vec3(a * 1.2 + vec2(t * 0.01, 0.0), 3.0)) * 0.6 + bruit(vec3(a * 3.1, t * 0.02)) * 0.4;
     float n2 = bruit(vec3(a * 0.9 + 5.0, 9.0 + t * 0.015));
@@ -289,8 +292,13 @@ vec3 ciel(vec3 d, float t)
         vec2 centre = (vec2(hasard(n * 5.3), hasard(n * 9.1)) - 0.5) * 0.7;
         float etoile = smoothstep(0.09, 0.0, length(dans - centre)) * step(0.72, n);
         float scint = 0.6 + 0.4 * sin(t * (1.0 + 3.0 * hasard(n * 2.0)) + n * 60.0);
-        c += mix(vec3(0.8, 0.9, 1.3), vec3(1.4, 1.1, 0.7), hasard(n * 17.0)) * etoile * scint * (2.2 - 0.6 * float(i));
+        c += mix(vec3(0.8, 0.9, 1.3), vec3(1.4, 1.1, 0.7), hasard(n * 17.0)) * etoile * scint * (2.2 - 0.6 * float(i)) * (1.0 + 2.0 * montee);
     }
+    // Un cœur de lumière grandit au milieu, avec des rayons qui tournent et un battement de plus en plus rapide
+    float rayon = length(a);
+    float coeur = exp(-rayon * rayon * mix(90.0, 2.5, montee * montee));
+    float rais = pow(0.5 + 0.5 * cos(atan(a.y, a.x) * 10.0 + t * 0.8), 6.0) * exp(-rayon * mix(9.0, 1.2, montee));
+    c += vec3(2.6, 1.9, 0.9) * (coeur * 1.6 + rais * 0.9) * montee * (1.0 + 0.25 * sin(t * (3.0 + 22.0 * montee)));
     return c;
 }
 
@@ -695,6 +703,12 @@ CALME = {'images': 0, 'relances': 0, 'percees': 0}
 # grossir les éclats. La cinquième bulle de la série déclenche une récompense : une onde de lumière part de la main,
 # un arpège sonne, et la prochaine bulle dorée arrive cinq secondes plus tôt. Puis la série repart de zéro
 SERIE = {'compte': 0, 'images': 999, 'reussies': 0}
+# L'accueil : quand quelqu'un arrive (après trois secondes sans personne), toutes les bulles viennent former un anneau
+# qui tourne autour de lui, puis une onde douce part de son corps et elles repartent, à portée de main
+ACCUEIL = {'absent': 999, 'images': 0, 'faits': 0}
+IMAGES_D_ACCUEIL = 100
+# La fin du décor final : dix secondes de montée (un cœur de lumière grandit au milieu du ciel), puis la supernova
+IMAGES_DE_MONTEE = 60 * 10
 SERIES = []
 BULLES_PAR_SERIE = 5
 IMAGES_ENTRE_DEUX = 90
@@ -797,6 +811,9 @@ def onFrameStart(frame):
         # Le décor final dure une minute, sans bulle dorée, puis l'aquarium revient
         ETAT['final'] -= 1
         if ETAT['final'] == 0:
+            # La supernova : un éclair très fort, une onde qui crève tout, et l'aquarium revient dans la lumière
+            ETAT['eclair'] = 3.0
+            choc(0.0, 0.0, force=1.0, creve=True)
             changer_d_ambiance(0)
             ETAT['attente_doree'] = 60 * 20
     elif not any(b['doree'] for b in BULLES):
@@ -824,6 +841,28 @@ def onFrameStart(frame):
     present = reglage('corps_vu') > 0.3
     cx, cy = reglage('corps_x'), reglage('corps_y')
     CALME['images'] = CALME['images'] + 1 if present else 0
+    if present and ACCUEIL['absent'] > 180 and ACCUEIL['images'] == 0:
+        ACCUEIL['images'] = 1
+        ACCUEIL['faits'] += 1
+        for b in BULLES:
+            if b['attente'] > 0:
+                nouvelle(b, en_bas=False)
+    ACCUEIL['absent'] = 0 if present else ACCUEIL['absent'] + 1
+    if ACCUEIL['images'] > 0:
+        ACCUEIL['images'] += 1
+        CALME['images'] = 0
+        ronde = [b for b in BULLES if not b['doree'] and b['eclat'] == 0]
+        for rang, b in enumerate(ronde):
+            angle = 6.2832 * rang / max(1, len(ronde)) + ACCUEIL['images'] * 0.025
+            b['x'] += (cx + 0.7 * math.cos(angle) - b['x']) * 0.07
+            b['y'] += (min(surface - 0.15, cy + 0.3 + 0.7 * math.sin(angle)) - b['y']) * 0.07
+            b['accueil'] = True
+        if ACCUEIL['images'] >= IMAGES_D_ACCUEIL or not present:
+            ACCUEIL['images'] = 0
+            for b in BULLES:
+                b['accueil'] = False
+            if present:
+                choc(cx, cy, force=0.5, creve=False)
     if CALME['images'] == IMAGES_AVANT_DOREE and ETAT['final'] == 0 and not any(b['doree'] for b in BULLES):
         envoyer_une_doree(pres_de=cx)
         ETAT['attente_doree'] = random.randint(*ATTENTE_DOREE)
@@ -840,6 +879,8 @@ def onFrameStart(frame):
             b['attente'] -= 1
             if b['attente'] == 0:
                 nouvelle(b)
+            continue
+        if b.get('accueil') and b['eclat'] == 0:
             continue
         if derive and b['eclat'] == 0:
             b['x'] += max(-0.004, min(0.004, (cx - b['x']) * 0.006))
@@ -909,6 +950,7 @@ def onFrameStart(frame):
         avant, apres = min(ETAT['depuis'], FINAL - 1), min(ETAT['vers'], FINAL - 1)
         finale.par.vec6valuex = avant + (apres - avant) * ETAT['passage']
         finale.par.vec6valuey = 1.0 if ETAT['vers'] == FINAL else 0.0
+        finale.par.vec6valuez = max(0.0, 1.0 - ETAT['final'] / IMAGES_DE_MONTEE) if ETAT['final'] > 0 else 0.0
     return
 """
 bulles_meneur.par.framestart = True

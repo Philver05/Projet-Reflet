@@ -15,9 +15,13 @@ Chaque onde lancée est notée dans pont/claps.csv (heure, crête, bruit de fond
 
 Essai réel du 4 déc. au hall : 59 ondes en moins de cinq minutes avec un seuil de 0,04, trop pour que l'onde reste un
 événement. Les sons de Philippe montaient de 0,15 à 0,5. Seuil passé à 0,12, repos de deux secondes entre deux ondes.
+Deuxième essai : encore 28 ondes en deux minutes et demie, dont 18 juste au-dessus du seuil (0,12 à 0,2), à la suite
+les unes des autres. Cause probable : le micro entend les sons de l'aquarium lui-même (bulles qui éclatent, coup de
+l'onde), et chaque onde en crève d'autres. Seuil passé à 0,2, et le micro reste sourd une seconde après chaque son
+que l'aquarium joue (bulle percée, bulle dorée, onde).
 """
 
-SEUIL = globals().get('SEUIL', 0.12)
+SEUIL = globals().get('SEUIL', 0.2)
 RAPPORT = globals().get('RAPPORT', 8.0)
 
 reseau = op('/project1')
@@ -44,7 +48,9 @@ SEUIL = {SEUIL}
 RAPPORT = {RAPPORT}
 # Après une onde, on n'en relance pas avant deux secondes : l'écho et le son du choc lui-même ne comptent pas
 IMAGES_DE_REPOS = 120
-ETAT = {{'fond': 0.01, 'crete': 0.0, 'crete_max': 0.0, 'repos': 0, 'claps': 0}}
+# Après un son joué par l'aquarium lui-même, le micro reste sourd une seconde : il ne doit pas s'entendre
+IMAGES_DE_SURDITE = 60
+ETAT = {{'fond': 0.01, 'crete': 0.0, 'crete_max': 0.0, 'repos': 0, 'claps': 0, 'sourd': 0}}
 
 
 def onFrameStart(frame):
@@ -56,6 +62,14 @@ def onFrameStart(frame):
     ETAT['crete'] = crete
     ETAT['crete_max'] = max(ETAT['crete_max'] * 0.999, crete)
     ETAT['repos'] = max(0, ETAT['repos'] - 1)
+    meneur = op('fe_bulles_meneur').module
+    if any(0 < b['eclat'] < 0.2 for b in meneur.BULLES) or 0 <= meneur.CHOC['age'] < 0.3:
+        ETAT['sourd'] = IMAGES_DE_SURDITE
+    elif ETAT['sourd'] > 0:
+        ETAT['sourd'] -= 1
+        return
+    if ETAT['sourd'] == IMAGES_DE_SURDITE:
+        return
     if crete > SEUIL and crete > RAPPORT * ETAT['fond'] and ETAT['repos'] == 0:
         ETAT['repos'] = IMAGES_DE_REPOS
         ETAT['claps'] += 1

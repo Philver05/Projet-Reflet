@@ -507,7 +507,7 @@ void main()
         fil = mix(fil, vec3(0.3, 2.4, 2.6), abysses);
         fil = mix(fil, vec3(0.5, 1.5, 0.9), aurore * 0.6);
         // Dans le décor final, le corps devient une constellation : des fils d'or semés de points qui scintillent
-        fil = mix(fil, vec3(2.6, 1.8, 0.6) * (0.7 + 2.5 * pow(bruit(vec3(p.xy * 45.0, t * 2.0)), 4.0)), cosmos);
+        fil = mix(fil, vec3(2.6, 1.8, 0.6) * (0.85 + 1.2 * pow(bruit(vec3(p.xy * 16.0, t * 1.5)), 3.0)), cosmos);
         vec3 lumiere_corps = fil * ligne * 0.55 * face + chauffe(vec3(0.85, 1.0, 1.0), vec3(1.8, 1.3, 0.7)) * bord * 0.9 + chauffe(vec3(0.12, 0.35, 0.42), vec3(0.6, 0.15, 0.02)) * 0.06;
         sculpture += absorber(lumiere_corps, tp * 0.5) * dans * c.g;
     }
@@ -638,7 +638,9 @@ ETAT = {'depuis': 0, 'vers': 0, 'passage': 1.0, 'eclair': 0.0, 'attente_doree': 
 # traversé les quatre décors. Il dure une minute, puis l'aquarium revient et le tour recommence
 FINAL = len(AMBIANCES)
 IMAGES_DU_FINAL = 60 * 60
-ATTENTE_DOREE = (60 * 25, 60 * 45)
+# Essai du 4 déc. : 40 s par décor, le tour complet prenait trois minutes et demie. Raccourci pour qu'on atteigne
+# le décor final en moins de deux minutes (une démonstration, une vidéo de portfolio)
+ATTENTE_DOREE = (60 * 12, 60 * 22)
 # Sans personne pendant deux minutes, le décor revient à l'aquarium
 IMAGES_AVANT_RETOUR = 60 * 120
 CHOC = {'x': 0.0, 'y': 0.0, 'age': -1.0, 'force': 0.0, 'creve': False, 'sons': 0}
@@ -692,7 +694,7 @@ def envoyer_une_doree():
         return
     b = max(libres, key=lambda b: b['attente'])
     nouvelle(b)
-    b.update({'doree': True, 'r': 0.15, 'v': 0.0015, 'z': -0.4})
+    b.update({'doree': True, 'r': 0.15, 'v': 0.0022, 'z': -0.4})
 
 
 def touchee(bulle):

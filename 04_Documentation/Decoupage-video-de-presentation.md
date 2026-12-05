@@ -103,3 +103,24 @@ Les coupes sont calées sur les éclairs mesurés image par image (luminosité m
 | 5 | 1:58 à 2:05 | Carton « Décembre », carton de signature |
 
 Limites connues : la partie « deux essais ratés et leur correction » n'est pas montée, aucune image n'existe de l'aquarium devenu blanc ni du son d'avant. Les extraits de novembre sont des films à cinq vues, l'image calculée y est petite. L'extrait d'octobre montre une personne de dos devant le mur : accord à vérifier avant toute diffusion hors de la classe. Rien n'est jugé en mouvement ni à l'oreille.
+
+## Version portfolio 2, courte (4 déc., 28,3 s)
+
+Demande de Philippe : un montage dynamique qui accroche tout de suite, fait de moments clés seulement, quitte à être plus court.
+
+Fichier : `captures/montage-portfolio-v2-4-dec.mp4` (ignoré par git). Recette : `recherches/video-de-presentation/monter-v2.sh`. Planche de raccords : `recherches/video-de-presentation/raccords-portfolio-v2.jpg`. La version 1 (56,6 s) est gardée.
+
+| N° | Dans le film | Source | Ce qu'on voit | Ce que le plan fait comprendre | La coupe tombe sur |
+|---|---|---|---|---|---|
+| 1 | 0:00 à 0:02,2 | 76,2 à 78,4 | La supernova explose | L'accroche : le temps fort d'abord | Sortie quand l'éclair est retombé |
+| 2 | 0:02,2 à 0:04,8 | 85,4 à 88,0 | Une personne seule, son corps en sculpture de lignes, titre | Le corps devient le spectacle | Sortie juste avant l'onde |
+| 3 | 0:04,8 à 0:07,4 | Cinq vues, 88,0 à 90,6 | La même action en continu : Kinect, masque, mur filmé, image calculée | C'est une vraie personne devant un vrai mur, en temps réel | Raccord dans le geste, sans saut de temps |
+| 4 | 0:07,4 à 0:12,4 | 109,6 à 114,6 | Perles du lagon percées, série, bulle dorée percée (112,0), les abysses | Le geste change le décor | Sortie sur les méduses, avant l'entrée de la deuxième personne |
+| 5 | 0:12,4 à 0:16,4 | 6,6 à 10,6 | À deux, bulle dorée de l'aurore (7,63), la vitre s'ouvre sur la nuit | On joue à plusieurs, le final se mérite | Entrée une seconde avant la bulle dorée |
+| 6 | 0:16,4 à 0:20,0 | 41,8 à 45,4 | Nuit étoilée, bras ouverts, série (44,63) | L'émotion des joueurs | Sortie après l'onde de la série |
+| 7 | 0:20,0 à 0:25,4 | 71,8 à 77,2 | Le cœur de lumière grandit jusqu'à l'éclair | La fin de l'histoire | Coupe sur le sommet de l'éclair, fondu de 0,3 s vers le carton |
+| 8 | 0:25,1 à 0:28,3 | Carton | Titre, nom, outils, cégep | Signature | Fondu au noir |
+
+Retiré par rapport à la version 1 : les trois ondes de l'aquarium (une seule sculpture suffit), le passage aquarium vers lagon (même geste que lagon vers abysses, une seule occurrence gardée), le retour à l'aquarium après la supernova, les cinq vues en fin de film (remontées au début pour faire comprendre plus tôt).
+
+Limites : non vu en mouvement, non entendu. Le son est celui de la prise, coupé plan par plan : avec des plans de 2 à 5 s, les ambiances changent sèchement d'un décor à l'autre, à juger à l'oreille. L'éclair de la supernova apparaît au début et à la fin (ouverture et rappel). Aucune musique, aucun effet ajouté.

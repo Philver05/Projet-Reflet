@@ -28,3 +28,18 @@ Thumbs.db
 .claude/heures.local.csv*
 03_Developpement/touchdesigner/pont/journal.csv
 03_Developpement/touchdesigner/pont/claps.csv
+
+# Gardés hors du dépôt public : notes internes, images sous droits d'autrui, personnes filmées
+.claude/
+04_Documentation/reference-video/
+04_Documentation/recherches/gamification/images/
+04_Documentation/recherches/gamification/planche-gamification.html
+04_Documentation/erreurs-installation-streamdiffusiontd/
+04_Documentation/rendu/reflet-mort-lente.gif
+04_Documentation/rendu/reflet-test-mur.gif
+04_Documentation/captures/mur-jeu-reel-18-nov.jpg
+04_Documentation/captures/mur-silhouette-reelle-18-nov.jpg
+04_Documentation/captures/sol-en-classe-18-nov.jpg
+04_Documentation/captures/portfolio/reserve/11-chemin-octobre-vegetation.jpg
+04_Documentation/captures/portfolio/reserve/12-chemin-novembre-animaux.jpg
+04_Documentation/captures/portfolio/planche-images-portfolio.jpg

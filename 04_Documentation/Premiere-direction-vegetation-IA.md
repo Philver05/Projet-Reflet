@@ -9,11 +9,7 @@
 ![Status](https://img.shields.io/badge/status-en%20d%C3%A9veloppement-yellow)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
-<p align="center">
-  <img src="rendu/reflet-test-mur.gif" width="360" alt="Test au mur : une tige fleurie générée par IA pousse là où la personne bouge">
-  <img src="rendu/reflet-mort-lente.gif" width="360" alt="Test au mur : une fougère reste après le départ de la personne puis s'efface lentement">
-  <br><em>Tests en projection murale du 2 octobre, avec la première direction visuelle. À gauche, des fleurs poussent là où la personne bouge. À droite, la fougère reste après son départ, puis s'efface lentement. La direction bioluminescente actuelle est présentée dans la section « Exploration visuelle ».</em>
-</p>
+<p><em>Tests en projection murale du 2 octobre, avec la première direction visuelle : des fleurs poussaient là où la personne bougeait, puis la fougère s’effaçait lentement après son départ. Les captures, où apparaît une personne, sont gardées hors du dépôt public.</em></p>
 
 TP de spécialisation multimédia, Cégep de Matane, remise le 28 novembre 2026. Une installation de projection interactive : là où une personne marche, des feuilles et des fleurs poussent sous ses pas, générées image par image par un modèle de diffusion, à partir de la trace laissée par son mouvement.
 
@@ -181,10 +177,7 @@ Voir [SETUP.md](../SETUP.md) pour le pipeline diffusers (solution de secours), e
 
 Installation de StreamDiffusionTD, une série de correctifs de dépendances documentés au fil de l'eau plutôt qu'une installation propre du premier coup :
 
-<p>
-  <img src="erreurs-installation-streamdiffusiontd/01-erreur-onnxruntime-gpu-installateur-officiel.jpg" width="420" alt="Erreur onnxruntime-gpu dans l'installateur officiel">
-  <img src="erreurs-installation-streamdiffusiontd/02-etape3-pyyaml-python-osc-ok.jpg" width="420" alt="Dépendances manquantes comblées manuellement">
-</p>
+<p><em>Captures de l’installation retirées de la version publique : elles montraient le nom d’utilisateur du poste de l’école.</em></p>
 
 ## Workflow avec Claude Code
 

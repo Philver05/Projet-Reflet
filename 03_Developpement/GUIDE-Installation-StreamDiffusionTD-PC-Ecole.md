@@ -19,7 +19,7 @@ Ce guide reprend, commande par commande, tous les correctifs découverts en inst
 
 Sur le PC de l'école, l'étape officielle `2. Install/Update [ venv + req ]` de l'installateur intégré à TouchDesigner a planté directement avec cette erreur :
 
-![Erreur onnxruntime-gpu dans l'installateur officiel](../04_Documentation/erreurs-installation-streamdiffusiontd/01-erreur-onnxruntime-gpu-installateur-officiel.jpg)
+(Capture de l’erreur retirée de la version publique : elle montrait le nom d’utilisateur du poste de l’école.)
 
 ```
 ERROR: Could not find a version that satisfies the requirement onnxruntime-gpu==1.24.3; extra == "tensorrt"

@@ -4,7 +4,7 @@ Source : Instagram [@themediaworkshopltd](https://www.instagram.com/p/DY7ZWd3IOh
 Studio pro, projection au sol interactive pour le lieu Market Hall (UK).
 C'est la référence de résultat visé pour Projet Reflet — même catégorie exacte d'installation.
 
-Images sauvegardées dans `04_Documentation/reference-video/`.
+Les captures de cette vidéo restent hors du dépôt public, par respect des droits de ses auteurs.
 
 ---
 
@@ -31,7 +31,7 @@ Images sauvegardées dans `04_Documentation/reference-video/`.
 
 ---
 
-## Résultat visuel observé (captures dans `reference-video/`)
+## Résultat visuel observé
 
 - Traînées de feuillage vert vif qui suivent les pas des gens au sol
 - Fleurs bleues/jaunes qui poussent le long du mouvement

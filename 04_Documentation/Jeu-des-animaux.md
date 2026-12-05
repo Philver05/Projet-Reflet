@@ -57,7 +57,7 @@ L'ancienne règle, « attraper le rare fait entrer la légende », est remplacé
 
 ## Les trois échelles de temps
 
-Choisies par Philippe le 16 novembre sur la planche `recherches/gamification/planche-gamification.html`.
+Choisies par Philippe le 16 novembre sur une planche de références (gardée hors du dépôt public, car ses images appartiennent à leurs auteurs).
 
 | Échelle | Ce qui existait | Ce qui s'ajoute |
 |---|---|---|

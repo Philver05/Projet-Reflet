@@ -124,3 +124,34 @@ Fichier : `captures/montage-portfolio-v2-4-dec.mp4` (ignoré par git). Recette :
 Retiré par rapport à la version 1 : les trois ondes de l'aquarium (une seule sculpture suffit), le passage aquarium vers lagon (même geste que lagon vers abysses, une seule occurrence gardée), le retour à l'aquarium après la supernova, les cinq vues en fin de film (remontées au début pour faire comprendre plus tôt).
 
 Limites : non vu en mouvement, non entendu. Le son est celui de la prise, coupé plan par plan : avec des plans de 2 à 5 s, les ambiances changent sèchement d'un décor à l'autre, à juger à l'oreille. L'éclair de la supernova apparaît au début et à la fin (ouverture et rappel). Aucune musique, aucun effet ajouté.
+
+## Version classe 2, courte (11 déc., 59,8 s)
+
+Pour la présentation des projets de spécialisation : le projet, les problèmes rencontrés, les solutions. La version de 2 min 05 était trop longue.
+
+Fichier : `captures/montage-classe-v2-11-dec.mp4` (ignoré par git). Recette : `recherches/video-de-presentation/classe-v2.sh`.
+
+| N° | Dans le film | Ce qu'on voit | Texte à l'écran | Son |
+|---|---|---|---|---|
+| 1 | 0:00 à 0:25 | La version portfolio 2, sans son carton | Titre | Son de l'installation |
+| 2 | 0:25 à 0:33 | Les cinq vues, le décor passe de l'aquarium au lagon | Kinect v2, TouchDesigner, projecteur. Tout est calculé en temps réel. | Muet |
+| 3 | 0:33 à 0:43 | Octobre : la végétation générée, puis les lignes et les animaux dessinés par shader | Problème : image incohérente, pas en temps réel. Solution : tout dessiner par shader, sans IA générative. | Muet |
+| 4 | 0:43 à 0:52 | Novembre : la projection au sol en classe, puis la silhouette au mur | Problème : manque de matériel, ombre du visiteur au sol. Solution : mon propre matériel, projection au mur. | Muet |
+| 5 | 0:52 à 1:00 | La nuit étoilée, puis le carton | Nom, outils, cégep | Son de l'installation |
+
+Les chapitres 2 à 4 ont l'image en haut et le texte dans une bande noire en bas. La ligne « Solution » apparaît avec la deuxième image du chapitre. Les extraits d'octobre et de novembre montrent des personnes : vidéo pour la classe seulement. Non jugée en mouvement ni à l'oreille.
+
+## Version classe 3, très courte (11 déc., 32,4 s)
+
+Demande de Philippe : une minute est encore trop longue, et l'extrait filmé d'octobre est remplacé par une planche d'images générées.
+
+Fichier : `captures/montage-classe-v3-11-dec.mp4` (ignoré par git). Recette : `recherches/video-de-presentation/classe-v3.sh`.
+
+| N° | Dans le film | Ce qu'on voit | Texte à l'écran | Son |
+|---|---|---|---|---|
+| 1 | 0:00 à 0:12,4 | Le début de la version portfolio : supernova, sculpture et titre, coulisses, lagon vers abysses | Titre | Son de l'installation |
+| 2 | 0:12,4 à 0:18,4 | Les plantes générées par IA (planche de variantes), puis les lignes et les animaux dessinés par shader | Problème : image incohérente, pas en temps réel. Solution : tout dessiner par shader. | Muet |
+| 3 | 0:18,4 à 0:24,4 | La projection au sol en classe, puis la silhouette au mur | Problème : manque de matériel, ombre au sol. Solution : mon matériel, projection au mur. | Muet |
+| 4 | 0:24,4 à 0:32,4 | Le cœur de lumière grandit jusqu'à l'éclair, puis le carton | Nom, outils, cégep | Son de l'installation |
+
+Chaque image de problème ou de solution reste 3 s. Non jugée en mouvement ni à l'oreille.

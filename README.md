@@ -113,9 +113,10 @@ Le dossier `pont/` contient les outils de mesure et de tournage : cadence réell
 |---|---|
 | `01_Concept/` | Intention de départ |
 | `02_Recherche/` | Recherche initiale |
-| `03_Developpement/touchdesigner/` | Scripts qui construisent le réseau, projet `.toe`, pont de pilotage |
+| `03_Developpement/touchdesigner/` | Scripts qui construisent le réseau, projet `.toe`, pont de pilotage. Le [guide du dossier](03_Developpement/touchdesigner/README.md) classe les scripts par direction et marque ceux de la version finale |
 | `03_Developpement/son/` | Fabrication des sons et banque de sons de l'installation |
 | `04_Documentation/` | Recherches, analyses, maquettes de navigateur, captures |
+| `PLAN.md`, `ROADMAP.md`, `SETUP.md` | Documents de la première direction (septembre et octobre), gardés comme trace |
 
 ## Travail avec Claude Code
 

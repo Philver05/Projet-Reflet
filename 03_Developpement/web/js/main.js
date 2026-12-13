@@ -20,7 +20,7 @@ const ETAT = {
 // La main sur la vitre, en mètres. avant : où elle était à l'image précédente (pour percer en balayant vite)
 const MAIN = { x: 0, y: 0, ax: 0, ay: 0, dessus: false, appui: false, vue: -1e9, eclat: 0, cx: 0, cy: 0 };
 const OEIL = [0, 0, 3], VITESSE = [0, 0, 0], CIBLE = [0, 0, 3];
-// Le corps vu par la webcam, quand le visiteur le demande (corps.js, chargé à ce moment-là seulement)
+// Les mains vues par la webcam, quand le visiteur le demande (mains.js, chargé à ce moment-là seulement)
 let corps = null;
 const INDICE = { texte: '', etape: 0 };
 
@@ -126,7 +126,7 @@ function demarrer() {
     }
 
     function pas(maintenant) {
-        // L'œil : il suit la main, ou la tête vue par la webcam. Sans personne, il se promène lentement
+        // L'œil : il suit la souris ou le doigt, ou les mains vues par la webcam. Sans personne, il se promène lentement
         const t = ETAT.temps;
         if (corps && corps.vu) {
             [CIBLE[0], CIBLE[1], CIBLE[2]] = corps.oeil;
@@ -191,7 +191,7 @@ function demarrer() {
             MAIN.ax = MAIN.x;
             MAIN.ay = MAIN.y;
         }
-        if (corps) corps.televerser(gl, silhouette);
+        if (corps) { corps.salle_h = SALLE.h; corps.televerser(gl, silhouette); }
         const u = jeu.uniformes(), { lieux } = prog;
         gl.useProgram(prog.p);
         gl.uniform4f(lieux.uTemps, ETAT.temps, 0, 0, 0);
@@ -214,7 +214,7 @@ function demarrer() {
     requestAnimationFrame(image);
     brancher_la_main();
     brancher_l_ecran();
-    window.reflet = { jeu, ETAT, MAIN, OEIL, SALLE, son, gl, tailler };
+    window.reflet = { jeu, ETAT, MAIN, OEIL, SALLE, son, gl, tailler, get mains() { return corps; } };
 }
 
 function brancher_la_main() {
@@ -259,7 +259,7 @@ function suivre_les_indices() {
     if (!ETAT.entre || ETAT.panneau) return;
     const au_corps = corps && corps.actif;
     if (INDICE.etape === 0) {
-        dire(au_corps ? 'Toucher les bulles avec les mains.' : tactile ? 'Toucher les bulles pour les percer.' : 'Passer sur les bulles pour les percer.');
+        dire(au_corps ? 'Lever les mains devant la caméra et toucher les bulles.' : tactile ? 'Toucher les bulles pour les percer.' : 'Passer sur les bulles pour les percer.');
         if (jeu.CALME.percees >= 3) INDICE.etape = 1;
     } else if (INDICE.etape === 1) {
         dire('');
@@ -317,7 +317,7 @@ function brancher_l_ecran() {
         if (corps && corps.actif) {
             corps.arreter();
             corps = null;
-            bouton_corps.textContent = 'Jouer avec mon corps';
+            bouton_corps.textContent = 'Jouer avec mes mains';
             etat_corps.textContent = '';
             return;
         }
@@ -326,9 +326,12 @@ function brancher_l_ecran() {
         // Le son se prépare dès le clic : après l'attente de la caméra, le navigateur ne le permettrait plus
         son.demarrer();
         try {
-            const module = await import('./corps.js');
-            corps = await module.ouvrir((message) => { etat_corps.textContent = message; });
-            bouton_corps.textContent = 'Revenir à la main';
+            const module = await import('./mains.js');
+            corps = await module.ouvrir((message) => { etat_corps.textContent = message; }, (x, y) => {
+                // Frapper dans ses mains lance l'onde de choc, comme le clap au mur
+                if (ETAT.entre && !ETAT.panneau && jeu.CHOC.age < 0) jeu.choc(x, y);
+            });
+            bouton_corps.textContent = 'Revenir à la souris';
             etat_corps.textContent = '';
             INDICE.etape = 0;
             await entrer();
@@ -336,8 +339,8 @@ function brancher_l_ecran() {
             console.warn(erreur);
             corps = null;
             etat_corps.textContent = erreur && erreur.name === 'NotAllowedError'
-                ? 'La caméra a été refusée. Le jeu marche aussi à la main.'
-                : 'La caméra ne peut pas servir ici. Le jeu marche aussi à la main.';
+                ? 'La caméra a été refusée. Le jeu marche aussi à la souris ou au doigt.'
+                : 'La caméra ne peut pas servir ici. Le jeu marche aussi à la souris ou au doigt.';
         }
         bouton_corps.disabled = false;
     });

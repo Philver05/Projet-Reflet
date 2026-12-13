@@ -13,7 +13,7 @@
   <br><em>Le visiteur, vu par l'installation : son corps devient une sculpture de lignes derrière la vitre.</em>
 </p>
 
-**[Jouer à la version en ligne](https://philver05.github.io/Projet-Reflet/)**, dans un navigateur : à la souris, au doigt, ou avec le corps devant la webcam.
+**[Jouer à la version en ligne](https://philver05.github.io/Projet-Reflet/)**, dans un navigateur : à la souris, au doigt, ou avec les mains devant la webcam.
 
 Installation de projection interactive, réalisée pour le cours de spécialisation multimédia du programme Techniques d'intégration multimédia, au Cégep de Matane (automne 2026). Elle tourne en temps réel sur un MacBook Air M5, avec une Kinect v2 et un projecteur.
 
@@ -127,4 +127,4 @@ Ce projet a été développé avec Claude Code, ce que le cours permet. Un pont 
 
 ## Licence
 
-Code sous licence MIT, voir [LICENSE](LICENSE). Le plugin FreenectTD garde sa propre licence (LGPL-2.1). Une partie des sons courts vient de la banque d'earshot (MIT). La version en ligne charge MediaPipe (Apache 2.0) quand le visiteur choisit de jouer avec son corps.
+Code sous licence MIT, voir [LICENSE](LICENSE). Le plugin FreenectTD garde sa propre licence (LGPL-2.1). Une partie des sons courts vient de la banque d'earshot (MIT). La version en ligne charge MediaPipe (Apache 2.0) quand le visiteur choisit de jouer avec ses mains.

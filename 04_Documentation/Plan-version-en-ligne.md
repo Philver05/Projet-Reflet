@@ -50,10 +50,9 @@ Les étapes 1 à 5 font une version publiable. L'étape 6 est un supplément : s
 
 ## Où ça vit
 
-Un dossier `03_Developpement/web/` dans ce dépôt, en HTML, CSS et JavaScript sans cadre de travail ni étape de construction, pour que le code se lise d'un coup d'œil sur GitHub. Hébergement : GitHub Pages (gratuit, même dépôt) ou Vercel comme le portfolio. À décider par Philippe.
+Un dossier `03_Developpement/web/` dans ce dépôt, en HTML, CSS et JavaScript sans cadre de travail ni étape de construction, pour que le code se lise d'un coup d'œil sur GitHub. Hébergement : GitHub Pages (gratuit, même dépôt), choisi par Philippe le 13 décembre.
 
 ## Décisions à prendre par Philippe
 
-1. Hébergement : GitHub Pages ou Vercel.
-2. La webcam (étape 6) : dans la première mise en ligne, ou plus tard.
-3. Le clap : une touche, ou rien.
+1. La webcam (étape 6) : dans la première mise en ligne, ou plus tard.
+2. Le clap : une touche, ou rien.

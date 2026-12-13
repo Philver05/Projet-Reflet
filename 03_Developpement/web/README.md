@@ -2,7 +2,7 @@
 
 La même fenêtre que l'installation, jouable dans un navigateur : https://philver05.github.io/Projet-Reflet/
 
-À la souris ou au doigt, la main remplace le corps : elle perce les bulles et déplace le point de vue. Avec « Jouer avec mes mains », la webcam suit les deux mains (21 points chacune) : elles deviennent des sculptures de lignes, percent les bulles qu'elles touchent, déplacent la perspective, et frapper dans ses mains lance l'onde de choc. L'image de la caméra est traitée dans le navigateur et n'est envoyée nulle part.
+À la souris ou au doigt, la main remplace le corps : elle perce les bulles et déplace le point de vue. Avec « Jouer avec mes mains », la webcam suit les deux mains (21 points chacune) : elles deviennent des sculptures de lignes, percent les bulles qu'elles touchent, déplacent la perspective, et frapper dans ses mains lance l'onde de choc. Pincer attrape une bulle, qu'on déplace et qu'on lance en la lâchant ; un poing qui s'ouvre souffle les bulles autour. Une vignette montre où sont les mains dans le champ de la caméra, en traits, sans image. L'image de la caméra est traitée dans le navigateur et n'est envoyée nulle part.
 
 ## Les fichiers
 

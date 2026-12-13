@@ -34,7 +34,10 @@ const IMAGES_ENTRE_DEUX = 90;
 const IMAGES_AVANT_DERIVE = 60 * 5, IMAGES_AVANT_DOREE = 60 * 8, IMAGES_AVANT_SALVE = 60 * 15;
 
 // La salle : largeur et hauteur de la vitre en mètres, et le visiteur (présence, centre, fonction de contact)
-const SALLE = { l: 4.6, h: 2.9, present: false, vu: false, cx: 0, cy: 0, touche: () => false };
+const SALLE = { l: 4.6, h: 2.9, present: false, vu: false, cx: 0, cy: 0, touche: () => false, pinces: [] };
+// Les gestes des mains (webcam) : bulles attrapées, bulles soufflées
+export const GESTES = { prises: 0, souffles: 0 };
+const PORTEE_DE_LA_PINCE = 0.22, PORTEE_DU_SOUFFLE = 1.3;
 
 // Sur un écran étroit (téléphone), les bulles occupent plus de largeur et sont moins nombreuses
 const etendue = () => SALLE.l * (SALLE.l < 2.4 ? 0.4 : 0.32);
@@ -47,6 +50,7 @@ function nouvelle(bulle, en_bas = true) {
         x: hasard(-etendue(), etendue()), y: en_bas ? -h / 2 + 0.1 : hasard(-h / 2, h / 2 - 0.4),
         z: hasard(-0.75, -0.35), r: hasard(0.07, 0.12), v: hasard(0.0016, 0.0028),
         phase: Math.random() * 6.28, eclat: 0.0, attente: 0, doree: false, serie: 0.0, accueil: false,
+        tenue: 0, vx: 0, vy: 0, grace: 0,
     });
 }
 
@@ -55,6 +59,21 @@ export function choc(x = null, y = null, force = 1.0, creve = true) {
     if (x === null) [x, y] = SALLE.present ? [SALLE.cx, SALLE.cy] : [0.0, 0.0];
     Object.assign(CHOC, { x, y, age: 0.0, force, creve, sons: 0 });
     if (creve) CHOCS.push(force);
+}
+
+// Le souffle d'un poing qui s'ouvre : les bulles autour sont chassées, sans être crevées
+export function souffler(x, y) {
+    GESTES.souffles += 1;
+    for (const b of BULLES) {
+        if (b.attente > 0 || b.eclat > 0 || b.tenue) continue;
+        const d = Math.hypot(b.x - x, b.y - y);
+        if (d > PORTEE_DU_SOUFFLE) continue;
+        const force = 0.07 * (1 - d / PORTEE_DU_SOUFFLE), a = d > 0.01 ? Math.atan2(b.y - y, b.x - x) : Math.random() * 6.28;
+        b.vx += Math.cos(a) * force;
+        b.vy += Math.sin(a) * force;
+        b.grace = 20;
+    }
+    choc(x, y, 0.45, false);
 }
 
 export function changer_d_ambiance(vers = null) {
@@ -181,6 +200,22 @@ export function avancer(salle) {
     SERIE.images += 1;
     if (SERIE.images > IMAGES_ENTRE_DEUX) SERIE.compte = 0;
     const portee = Math.min(0.45, etendue() * 0.6);
+    // Une main qui pince attrape la bulle ordinaire la plus proche de ses doigts, et la garde tant qu'elle serre
+    const pinces = present ? SALLE.pinces || [] : [];
+    for (const pince of pinces) {
+        if (BULLES.some((b) => b.tenue === pince.id)) continue;
+        let proche = null, distance = PORTEE_DE_LA_PINCE;
+        for (const b of BULLES) {
+            if (b.attente > 0 || b.eclat > 0 || b.doree || b.tenue) continue;
+            const d = Math.hypot(b.x - pince.x, b.y - pince.y) - b.r;
+            if (d < distance) { proche = b; distance = d; }
+        }
+        if (proche) {
+            proche.tenue = pince.id;
+            proche.accueil = false;
+            GESTES.prises += 1;
+        }
+    }
     for (const b of BULLES) {
         if (b.attente > 0) {
             b.attente -= 1;
@@ -204,6 +239,28 @@ export function avancer(salle) {
             }
             continue;
         }
+        if (b.tenue) {
+            const pince = pinces.find((q) => q.id === b.tenue);
+            if (pince) {
+                // Tenue entre deux doigts : elle suit la main, et on ne s'ennuie pas
+                b.x += (pince.x - b.x) * 0.4;
+                b.y += (Math.min(surface - b.r - 0.02, pince.y) - b.y) * 0.4;
+                b.vx = pince.vx;
+                b.vy = pince.vy;
+                CALME.images = 0;
+                continue;
+            }
+            // Lâchée : elle garde l'élan du geste, et la main qui s'ouvre ne la crève pas tout de suite
+            b.tenue = 0;
+            b.vx = Math.max(-0.06, Math.min(0.06, b.vx));
+            b.vy = Math.max(-0.06, Math.min(0.06, b.vy));
+            b.grace = 45;
+        }
+        if (b.grace > 0) b.grace -= 1;
+        b.x = Math.max(-SALLE.l * 0.47, Math.min(SALLE.l * 0.47, b.x + b.vx));
+        b.y = Math.max(-h / 2 + b.r, b.y + b.vy);
+        b.vx *= 0.94;
+        b.vy *= 0.94;
         b.y += b.v;
         b.x += Math.sin(image * 0.02 + b.phase) * 0.0008;
         if (b.y > surface - b.r) {
@@ -214,7 +271,7 @@ export function avancer(salle) {
                 ETAT.attente_doree = 60 * 4;
                 CALME.manquees += 1;
             }
-        } else if (SALLE.touche(b)) {
+        } else if (b.grace === 0 && SALLE.touche(b)) {
             b.eclat = 0.01;
             b.accueil = false;
             CALME.images = 0;

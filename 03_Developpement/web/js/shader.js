@@ -49,6 +49,8 @@ uniform vec4 uMain;
 // Le cadre de la webcam posé dans l'aquarium. x, y : sa largeur et sa hauteur en mètres, z : la distance de la
 // sculpture à la vitre, w : son épaisseur
 uniform vec4 uCadre;
+// Les dix bouts de doigts. x, y : dans l'aquarium, z : leur éclat
+uniform vec4 uDoigts[10];
 
 float h3(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float bruit(vec3 x)
@@ -415,6 +417,21 @@ void main()
                 teinte_eclat = mix(mix(mix(teinte_eclat, vec3(0.3, 2.2, 2.0), abysses), vec3(0.4, 2.0, 0.9), aurore), vec3(2.4, 1.7, 0.6), cosmos);
             couleur += absorber(teinte_eclat * (anneau * 1.2 + gouttes * 1.5), tp * 0.5);
         }
+    }
+
+    // Une lueur au bout de chaque doigt : on sait d'où part le geste, même quand la main est petite
+    if (uMain.w > 0.01)
+    {
+        float zd = -uCadre.z - uCadre.w * 0.35;
+        float td = (zd - vitre.z) / dir.z;
+        vec2 pd = (vitre + dir * td).xy;
+        float lueur = 0.0;
+        for (int k = 0; k < 10; k++)
+        {
+            float dd = length(pd - uDoigts[k].xy);
+            lueur += (exp(-dd * dd * 2600.0) * 0.9 + exp(-dd * dd * 260.0) * 0.16) * uDoigts[k].z;
+        }
+        couleur += mix(vec3(0.7, 1.0, 1.0), vec3(2.2, 1.6, 0.6), cosmos) * lueur;
     }
 
     // La main sur la vitre, quand le corps n'est pas sculpté : un petit anneau de lumière, pour savoir où l'on est

@@ -1,6 +1,6 @@
 // « La fenêtre » dans le navigateur : la toile WebGL, la boucle, la main (souris ou doigt) et l'écran d'entrée.
 
-import { SOMMET, fragment } from './shader.js?v=5';
+import { SOMMET, fragment } from './shader.js?v=6';
 import * as jeu from './jeu.js';
 import * as son from './son.js';
 
@@ -22,7 +22,8 @@ const MAIN = { x: 0, y: 0, ax: 0, ay: 0, dessus: false, appui: false, vue: -1e9,
 const OEIL = [0, 0, 3], VITESSE = [0, 0, 0], CIBLE = [0, 0, 3];
 // Les mains vues par la webcam, quand le visiteur le demande (mains.js, chargé à ce moment-là seulement)
 let corps = null;
-const INDICE = { texte: '', etape: 0 };
+const INDICE = { texte: '', etape: 0, gestes: 0 };
+const guide = document.getElementById('guide');
 
 if (!gl) {
     racine.classList.add('sans-webgl');
@@ -46,7 +47,7 @@ function programme(qualite) {
     gl.linkProgram(p);
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
     const lieux = {};
-    for (const nom of ['uTemps', 'uOeil', 'uBoite', 'uCorps', 'uAmbiance', 'uChoc', 'uFinal', 'uBulles', 'uEtats', 'uSilhouette', 'uMain', 'uCadre'])
+    for (const nom of ['uTemps', 'uOeil', 'uBoite', 'uCorps', 'uAmbiance', 'uChoc', 'uFinal', 'uBulles', 'uEtats', 'uSilhouette', 'uMain', 'uCadre', 'uDoigts'])
         lieux[nom] = gl.getUniformLocation(p, nom);
     return { p, lieux };
 }
@@ -155,6 +156,7 @@ function demarrer() {
             vu: au_corps ? corps.vu : maintenant - MAIN.vue < 1000,
             cx: au_corps ? corps.cx : MAIN.cx, cy: au_corps ? corps.cy : MAIN.cy,
             touche: au_corps ? (b) => present && corps.touche(b, SALLE) : (b) => main_active && sous_la_main(b),
+            pinces: au_corps ? corps.pinces : [],
         });
         son.suivre(present);
         suivre_les_indices();
@@ -206,7 +208,11 @@ function demarrer() {
         gl.uniform4fv(lieux.uBulles, u.bulles);
         gl.uniform4fv(lieux.uEtats, u.etats);
         gl.uniform4f(lieux.uMain, MAIN.x, MAIN.y, au_corps ? 0 : MAIN.eclat, au_corps ? corps.proportion : 0);
-        if (au_corps) gl.uniform4f(lieux.uCadre, corps.cadre[0], corps.cadre[1], corps.cadre[2], corps.cadre[3]);
+        if (au_corps) {
+            gl.uniform4f(lieux.uCadre, corps.cadre[0], corps.cadre[1], corps.cadre[2], corps.cadre[3]);
+            gl.uniform4fv(lieux.uDoigts, corps.doigts);
+            if (guide.width) corps.guider(guide);
+        }
         gl.activeTexture(gl.TEXTURE0);
         gl.bindTexture(gl.TEXTURE_2D, silhouette);
         gl.uniform1i(lieux.uSilhouette, 0);
@@ -259,6 +265,16 @@ function dire(texte) {
 function suivre_les_indices() {
     if (!ETAT.entre || ETAT.panneau) return;
     const au_corps = corps && corps.actif;
+    // Aux mains : un rappel quand la caméra ne voit plus de main, ou quand elles sortent de l'écran
+    if (au_corps && INDICE.etape > 0 && corps.absent > 90) return dire('Lever les mains devant la caméra.');
+    if (au_corps && INDICE.etape > 0 && corps.hors) return dire('Ramener les mains vers le centre.');
+    if (au_corps && INDICE.etape === 1 && INDICE.gestes < 600) {
+        // Les deux gestes, dits une fois après les premières bulles
+        INDICE.gestes += 1;
+        dire('Pincer pour attraper une bulle. Fermer puis ouvrir le poing pour souffler.');
+        if (jeu.BULLES.some((b) => b.doree && b.eclat === 0)) INDICE.etape = 2;
+        return;
+    }
     if (INDICE.etape === 0) {
         dire(au_corps ? 'Lever les mains devant la caméra et toucher les bulles.' : tactile ? 'Toucher les bulles pour les percer.' : 'Passer sur les bulles pour les percer.');
         if (jeu.CALME.percees >= 3) INDICE.etape = 1;
@@ -318,6 +334,7 @@ function brancher_l_ecran() {
         if (corps && corps.actif) {
             corps.arreter();
             corps = null;
+            racine.classList.remove('aux-mains');
             bouton_corps.textContent = 'Jouer avec mes mains';
             etat_corps.textContent = '';
             return;
@@ -327,11 +344,15 @@ function brancher_l_ecran() {
         // Le son se prépare dès le clic : après l'attente de la caméra, le navigateur ne le permettrait plus
         son.demarrer();
         try {
-            const module = await import('./mains.js?v=5');
+            const module = await import('./mains.js?v=6');
             corps = await module.ouvrir((message) => { etat_corps.textContent = message; }, (x, y) => {
                 // Frapper dans ses mains lance l'onde de choc, comme le clap au mur
                 if (ETAT.entre && !ETAT.panneau && jeu.CHOC.age < 0) jeu.choc(x, y);
+            }, (x, y) => {
+                // Le poing qui s'ouvre chasse les bulles autour de lui
+                if (ETAT.entre && !ETAT.panneau) { jeu.souffler(x, y); son.jouer('geste_0'); }
             });
+            racine.classList.add('aux-mains');
             bouton_corps.textContent = 'Revenir à la souris';
             etat_corps.textContent = '';
             INDICE.etape = 0;

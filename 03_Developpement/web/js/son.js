@@ -14,7 +14,7 @@ const D_ABORD = ['fond_aquarium', 'eclat_0', 'eclat_1', 'eclat_2', 'apparition',
 const ENSUITE = ['bulle_0', 'bulle_1', 'bulle_2', 'bulle_3', 'bulle_4', 'bulle_5',
     'fond_lagon', 'perle_0', 'perle_1', 'perle_2', 'fond_abysses', 'meduse_0', 'meduse_1', 'meduse_2',
     'fond_banquise', 'flocon_0', 'flocon_1', 'flocon_2', 'fond_aurore', 'voile_0', 'voile_1', 'voile_2',
-    'fond_nuit', 'planete_0', 'planete_1', 'planete_2', 'final_0', 'final_1', 'supernova_0', 'dissolution'];
+    'fond_nuit', 'planete_0', 'planete_1', 'planete_2', 'final_0', 'final_1', 'supernova_0', 'dissolution', 'geste_0'];
 const RECOUVREMENT = 2.0;   // secondes de fondu entre la fin d'une boucle et son recommencement
 
 let contexte = null, sortie = null;

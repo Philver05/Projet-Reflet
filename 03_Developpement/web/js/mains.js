@@ -8,8 +8,8 @@ const VERSION = '1.4.0';
 const BIBLIOTHEQUE = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${VERSION}`;
 const MODELE = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/latest/hand_landmarker.task';
 // La grille du dessin : en miroir, la ligne 0 en bas
-const L = 192, H = 144;
-const RAYON_DU_FLOU = 3;
+const L = 384, H = 288;
+const RAYON_DU_FLOU = 4;
 // Les os de la main, d'un point à l'autre, et le contour de la paume
 const OS = [[0, 1], [1, 2], [2, 3], [3, 4], [0, 5], [5, 6], [6, 7], [7, 8], [9, 10], [10, 11], [11, 12],
     [13, 14], [14, 15], [15, 16], [0, 17], [17, 18], [18, 19], [19, 20]];
@@ -19,6 +19,9 @@ const CLAP_PRES = 1.1, CLAP_LOIN = 2.2;
 // La sculpture des mains : sa distance à la vitre et son épaisseur, en mètres. La part de l'image de la caméra
 // qui couvre l'écran
 const DEVANT = 0.3, EPAISSEUR = 0.35, MARGE = 0.85;
+// Près de la caméra, une main remplit un tiers de l'image : à cette taille elle écrasait les bulles. Elle est
+// rétrécie autour de sa paume, sans changer l'endroit où elle se trouve
+const TAILLE_DES_MAINS = 0.35;
 
 export async function suiveur(mode = 'VIDEO') {
     const { FilesetResolver, HandLandmarker } = await import(`${BIBLIOTHEQUE}/vision_bundle.mjs`);
@@ -113,7 +116,11 @@ export function mains(au_clap = () => {}) {
     }
 
     etat.recevoir = (listes) => {
-        listes = (listes || []).filter((main) => main && main.length >= 21);
+        listes = (listes || []).filter((main) => main && main.length >= 21).map((main) => {
+            const px = [0, 5, 9, 13, 17].reduce((s, k) => s + main[k].x / 5, 0);
+            const py = [0, 5, 9, 13, 17].reduce((s, k) => s + main[k].y / 5, 0);
+            return main.map((q) => ({ x: px + (q.x - px) * TAILLE_DES_MAINS, y: py + (q.y - py) * TAILLE_DES_MAINS }));
+        });
         etat.nombre = listes.length;
         etat.vu = listes.length > 0;
         dessiner(listes);
@@ -135,10 +142,11 @@ export function mains(au_clap = () => {}) {
         for (const main of listes) {
             const en_salle_tous = main.map(en_salle);
             const taille = Math.hypot(en_salle_tous[0][0] - en_salle_tous[9][0], en_salle_tous[0][1] - en_salle_tous[9][1]);
-            for (const q of en_salle_tous) touches.push([q[0], q[1], taille * 0.14]);
+            for (const q of en_salle_tous) touches.push([q[0], q[1], taille * 0.2]);
             const paume = [0, 5, 9, 13, 17].reduce((s, k) => [s[0] + en_salle_tous[k][0] / 5, s[1] + en_salle_tous[k][1] / 5], [0, 0]);
-            touches.push([paume[0], paume[1], taille * 0.4]);
-            paumes.push([paume[0], paume[1], taille]);
+            touches.push([paume[0], paume[1], taille * 0.5]);
+            // Le clap se juge sur la vraie taille des mains
+            paumes.push([paume[0], paume[1], taille / TAILLE_DES_MAINS]);
         }
         const mx = paumes.reduce((s, q) => s + q[0], 0) / paumes.length;
         const my = paumes.reduce((s, q) => s + q[1], 0) / paumes.length;

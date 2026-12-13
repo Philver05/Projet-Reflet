@@ -56,8 +56,46 @@ export async function ouvrir(dire = () => {}) {
 
     const grille = new Float32Array(L * H), floue = new Float32Array(L * H), tampon = new Float32Array(L * H);
     const presence = new Float32Array(L * H);
-    // Depuis combien d'images chaque point est couvert par le corps (0 : libre)
-    const duree = new Uint16Array(L * H);
+    // Ce qui bouge : la caméra est relue en petit, et un point du corps dont la lumière change d'une image à
+    // l'autre compte comme « en mouvement » pendant quelques images. C'est lui qui perce les bulles : assis devant
+    // un ordinateur, le buste reste en place et ce sont les mains qui jouent, même devant le torse
+    const petit = document.createElement('canvas');
+    petit.width = L;
+    petit.height = H;
+    const crayon = petit.getContext('2d', { willReadFrequently: true });
+    const lumiere = new Float32Array(L * H);
+    const bouge = new Uint8Array(L * H);
+    const ECART_DE_LUMIERE = 16, IMAGES_DE_MOUVEMENT = 5;
+    let premiere = true;
+
+    function voir_le_mouvement() {
+        // Même rangement que la grille : en miroir, la ligne 0 en bas
+        crayon.setTransform(-1, 0, 0, -1, L, H);
+        crayon.drawImage(video, 0, 0, L, H);
+        const image = crayon.getImageData(0, 0, L, H).data;
+        let corps_entier = 0, remuant = 0;
+        const neuf = [];
+        for (let i = 0; i < L * H; i++) {
+            const l = image[i * 4] * 0.3 + image[i * 4 + 1] * 0.59 + image[i * 4 + 2] * 0.11;
+            if (grille[i] > 0.5) {
+                corps_entier += 1;
+                if (!premiere && Math.abs(l - lumiere[i]) > ECART_DE_LUMIERE) { remuant += 1; neuf.push(i); }
+            }
+            lumiere[i] = l;
+            if (bouge[i] > 0) bouge[i] -= 1;
+        }
+        premiere = false;
+        // Tout le corps qui change d'un coup : c'est la caméra qui règle sa lumière, pas un geste
+        if (remuant < corps_entier * 0.5) for (const i of neuf) bouge[i] = IMAGES_DE_MOUVEMENT;
+    }
+
+    // Le bord de l'image de la caméra coupe le corps net (le buste, un bras) : la sculpture s'y fond dans l'eau
+    const fondu = new Float32Array(L * H);
+    for (let y = 0; y < H; y++)
+        for (let x = 0; x < L; x++) {
+            const bas = Math.min(1, y / (H * 0.22)), cote = Math.min(1, Math.min(x, L - 1 - x) / (L * 0.07));
+            fondu[y * L + x] = bas * bas * (3 - 2 * bas) * cote;
+        }
     const points = new Uint8Array(L * H * 4);
     const corps = {
         actif: true, vu: false, presence: 0, cx: 0, cy: 0, oeil: [0, 0, 3], proportion: 4 / 3,
@@ -93,13 +131,12 @@ export async function ouvrir(dire = () => {}) {
             for (let x = 0; x < L; x++) {
                 const i = y * L + x, dedans = grille[i] > 0.5;
                 if (dedans) { aire += 1; sx += x; sy += y; dans_la_ligne += 1; }
-                duree[i] = dedans ? Math.min(60000, duree[i] + 1) : 0;
                 // La présence monte vite et s'efface en quelques secondes : la sculpture se dissout dans l'eau
                 presence[i] = dedans ? Math.min(1, presence[i] + 0.15) : presence[i] * 0.94;
                 // Le relief : 0 au milieu du corps (devant), 1 à son bord (derrière)
                 const relief = 1 - Math.max(0, Math.min(1, (floue[i] - 0.45) / 0.5));
                 points[i * 4] = relief * 255;
-                points[i * 4 + 1] = presence[i] * 255;
+                points[i * 4 + 1] = presence[i] * fondu[i] * 255;
                 points[i * 4 + 3] = 255;
             }
             if (dans_la_ligne >= 3) haut = y;
@@ -125,18 +162,15 @@ export async function ouvrir(dire = () => {}) {
         }
     }
 
-    // La bulle est-elle touchée ? Même correspondance que la sculpture dans le shader. Devant un ordinateur, le buste
-    // occupe le milieu de l'image sans bouger : seule une partie du corps qui vient d'arriver sur la bulle la perce
-    // (une main, un bras, la tête qui se penche). Une bulle qui monte derrière un corps immobile passe son chemin
-    const IMAGES_D_ARRIVEE = 12;
+    // La bulle est-elle touchée ? Même correspondance que la sculpture dans le shader. Il faut un geste : une partie
+    // du corps en mouvement sur la bulle. Une bulle qui monte devant un corps immobile passe son chemin
     corps.touche = (bulle, salle) => {
         if (!corps.vu) return false;
         const largeur = salle.h * 0.92 * corps.proportion, hauteur = salle.h * 0.92;
         for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) {
             const u = (bulle.x + dx * bulle.r * 0.7) / largeur + 0.5;
             const v = (bulle.y + dy * bulle.r * 0.7 + 0.15) / hauteur + 0.5;
-            if (u >= 0 && u < 1 && v >= 0 && v < 1 && duree[Math.floor(v * H) * L + Math.floor(u * L)] > 0
-                && duree[Math.floor(v * H) * L + Math.floor(u * L)] <= IMAGES_D_ARRIVEE) return true;
+            if (u >= 0 && u < 1 && v >= 0 && v < 1 && bouge[Math.floor(v * H) * L + Math.floor(u * L)] > 0) return true;
         }
         return false;
     };
@@ -149,7 +183,7 @@ export async function ouvrir(dire = () => {}) {
             if (video.videoWidth) corps.proportion = video.videoWidth / video.videoHeight;
             try {
                 const resultat = outil.segmentForVideo(video, performance.now());
-                if (ranger(resultat, grille)) analyser(corps.salle_h || 2.9);
+                if (ranger(resultat, grille)) { voir_le_mouvement(); analyser(corps.salle_h || 2.9); }
             } catch (erreur) {
                 console.warn(erreur);
             }

@@ -2,7 +2,7 @@
 
 La même fenêtre que l'installation, jouable dans un navigateur : https://philver05.github.io/Projet-Reflet/
 
-À la souris ou au doigt, la main remplace le corps : elle perce les bulles et déplace le point de vue. Avec « Jouer avec mon corps », la webcam remplace la Kinect : la silhouette devient la sculpture de lignes, la tête déplace la perspective, et ce qui bouge perce les bulles. L'image de la caméra est traitée dans le navigateur et n'est envoyée nulle part.
+À la souris ou au doigt, la main remplace le corps : elle perce les bulles et déplace le point de vue. Avec « Jouer avec mon corps », la webcam remplace la Kinect : la silhouette devient la sculpture de lignes, la tête déplace la perspective, et les gestes percent les bulles (un corps immobile ne perce rien). L'image de la caméra est traitée dans le navigateur et n'est envoyée nulle part.
 
 ## Les fichiers
 

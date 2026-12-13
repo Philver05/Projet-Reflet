@@ -1,0 +1,299 @@
+/* « La fenêtre » en ligne. L'aquarium remplit l'écran, du téléphone au grand moniteur ; le texte suit la taille de
+   l'écran au-delà de 1440 px. */
+
+:root {
+    --eau: #bff3ff;
+    --nuit: #03161b;
+    --texte: #e8f7fa;
+    --texte-doux: #a9c9d0;
+    color-scheme: dark;
+}
+
+html {
+    font-size: clamp(100%, 1.1111vw, 160%);
+    -webkit-text-size-adjust: 100%;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    min-height: 100dvh;
+    overflow: hidden;
+    background: var(--nuit);
+    color: var(--texte);
+    font-family: "Avenir Next", Avenir, "Segoe UI", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    line-height: 1.5;
+}
+
+#vitre {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    touch-action: none;
+    outline: none;
+    cursor: crosshair;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+}
+
+/* L'écran d'entrée : le texte est posé sur l'eau assombrie, sans carte */
+#accueil {
+    position: fixed;
+    inset: 0;
+    overflow-y: auto;
+    display: grid;
+    align-items: center;
+    padding: max(1.5rem, env(safe-area-inset-top)) max(1.5rem, env(safe-area-inset-right)) max(1.5rem, env(safe-area-inset-bottom)) max(1.5rem, env(safe-area-inset-left));
+    background: rgba(2, 16, 20, 0.84);
+    transition: opacity 0.6s ease;
+}
+
+/* Le panneau ne devient invisible qu'après son fondu, et redevient visible tout de suite (le focus y retourne) */
+.en-jeu #accueil {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity 0.6s ease, visibility 0s 0.6s;
+}
+
+.texte {
+    width: 100%;
+    max-width: 31rem;
+    margin-inline: auto;
+}
+
+/* À partir de la tablette, le texte se range à gauche et laisse voir l'aquarium à droite */
+@media (min-width: 48rem) {
+    #accueil { background: linear-gradient(100deg, rgba(2, 16, 20, 0.93) 0%, rgba(2, 16, 20, 0.8) 45%, rgba(2, 16, 20, 0.3) 100%); }
+    .texte { margin-inline: clamp(1rem, 7vw, 8rem) auto; }
+}
+
+h1 {
+    margin: 0 0 1.25rem;
+    font-size: 1rem;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    color: var(--texte-doux);
+}
+
+h1 span {
+    display: block;
+    margin-top: 0.15rem;
+    font-size: clamp(2.6rem, 9vw, 4.25rem);
+    font-weight: 300;
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+    color: var(--texte);
+}
+
+p { margin: 0 0 1rem; }
+
+.chapeau {
+    font-size: 1.2rem;
+    line-height: 1.45;
+}
+
+.texte > p:not(.chapeau):not(.note):not(.signature) { color: var(--texte-doux); }
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem 1.5rem;
+    margin: 1.75rem 0 0.75rem;
+}
+
+button {
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+}
+
+#entrer {
+    min-height: 3rem;
+    padding: 0.7rem 2.2rem;
+    border: 0;
+    border-radius: 0.2rem;
+    background: var(--eau);
+    color: #032228;
+    font-weight: 600;
+    transition: background-color 0.2s ease, transform 0.2s ease;
+}
+
+#entrer:hover { background: #ffffff; }
+#entrer:active { transform: translateY(1px); }
+
+.discret {
+    min-height: 3rem;
+    padding: 0.7rem 0;
+    border: 0;
+    background: none;
+    color: var(--texte);
+    text-decoration: underline;
+    text-decoration-color: rgba(191, 243, 255, 0.5);
+    text-underline-offset: 0.3em;
+}
+
+.discret:hover { text-decoration-color: var(--eau); }
+.discret:disabled { opacity: 0.6; cursor: progress; }
+
+:focus-visible {
+    outline: 2px solid var(--eau);
+    outline-offset: 3px;
+}
+
+.note {
+    font-size: 0.875rem;
+    color: var(--texte-doux);
+}
+
+#etat-du-corps:empty { display: none; }
+#etat-du-corps { color: var(--texte); }
+
+.gestes {
+    margin: 1.5rem 0;
+    padding: 1rem 0 0;
+    list-style: none;
+    border-top: 1px solid rgba(191, 243, 255, 0.22);
+    color: var(--texte-doux);
+}
+
+.gestes li { margin-bottom: 0.35rem; }
+
+@media (pointer: coarse) {
+    .au-clavier { display: none; }
+}
+
+.liens {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.75rem;
+}
+
+a {
+    color: var(--texte);
+    text-decoration-color: rgba(191, 243, 255, 0.5);
+    text-underline-offset: 0.3em;
+}
+
+a:hover { text-decoration-color: var(--eau); }
+
+.liens a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+}
+
+.signature {
+    margin: 0.75rem 0 0;
+    font-size: 0.875rem;
+    color: var(--texte-doux);
+}
+
+/* Les trois outils, en haut à droite pendant le jeu */
+#outils {
+    position: fixed;
+    top: max(0.75rem, env(safe-area-inset-top));
+    right: max(0.75rem, env(safe-area-inset-right));
+    display: flex;
+    gap: 0.25rem;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.6s ease, visibility 0s 0.6s;
+}
+
+.en-jeu #outils {
+    opacity: 1;
+    visibility: visible;
+    transition: opacity 0.6s ease;
+}
+
+#outils button {
+    width: 2.75rem;
+    height: 2.75rem;
+    padding: 0.6rem;
+    border: 0;
+    border-radius: 50%;
+    background: rgba(2, 16, 20, 0.45);
+    opacity: 0.75;
+    transition: opacity 0.2s ease, background-color 0.2s ease;
+}
+
+#outils button:hover, #outils button:focus-visible {
+    opacity: 1;
+    background: rgba(2, 16, 20, 0.7);
+}
+
+#outils svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    fill: none;
+    stroke: var(--texte);
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+#son .barre { display: none; }
+#son[aria-pressed="true"] .barre { display: inline; }
+#son[aria-pressed="true"] .ondes { display: none; }
+
+/* L'indice du moment, en bas */
+#indice {
+    position: fixed;
+    left: 50%;
+    bottom: max(1.5rem, env(safe-area-inset-bottom));
+    width: max-content;
+    max-width: calc(100% - 2rem);
+    margin: 0;
+    padding: 0.5rem 1rem;
+    transform: translateX(-50%);
+    border-radius: 0.2rem;
+    background: rgba(2, 16, 20, 0.55);
+    text-align: center;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.5s ease;
+}
+
+.en-jeu #indice.visible { opacity: 1; }
+
+/* Sans WebGL 2 : un message et le lien vers la vidéo */
+#secours { display: none; }
+
+.sans-webgl #vitre, .sans-webgl #accueil, .sans-webgl #outils, .sans-webgl #indice { display: none; }
+
+.sans-webgl #secours {
+    display: block;
+    max-width: 31rem;
+    margin: 0 auto;
+    padding: 20vh 1.5rem 2rem;
+}
+
+.sans-script {
+    position: fixed;
+    inset: auto 0 0;
+    margin: 0;
+    padding: 1rem;
+    background: var(--nuit);
+    text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #accueil, #outils, #indice, #entrer { transition: none; }
+}
+
+/* Écran étroit : les repères dorés occupent le haut de la vitre, les outils descendent en bas à droite et l'indice
+   se place au-dessus d'eux */
+@media (max-width: 47.99rem) {
+    #outils {
+        top: auto;
+        bottom: max(0.75rem, env(safe-area-inset-bottom));
+    }
+    #indice { bottom: calc(max(0.75rem, env(safe-area-inset-bottom)) + 3.5rem); }
+}

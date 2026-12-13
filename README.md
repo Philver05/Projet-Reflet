@@ -13,6 +13,8 @@
   <br><em>Le visiteur, vu par l'installation : son corps devient une sculpture de lignes derrière la vitre.</em>
 </p>
 
+**[Jouer à la version en ligne](https://philver05.github.io/Projet-Reflet/)**, dans un navigateur : à la souris, au doigt, ou avec le corps devant la webcam.
+
 Installation de projection interactive, réalisée pour le cours de spécialisation multimédia du programme Techniques d'intégration multimédia, au Cégep de Matane (automne 2026). Elle tourne en temps réel sur un MacBook Air M5, avec une Kinect v2 et un projecteur.
 
 ## Ce que vit le visiteur
@@ -114,6 +116,7 @@ Le dossier `pont/` contient les outils de mesure et de tournage : cadence réell
 | `01_Concept/` | Intention de départ |
 | `02_Recherche/` | Recherche initiale |
 | `03_Developpement/touchdesigner/` | Scripts qui construisent le réseau, projet `.toe`, pont de pilotage. Le [guide du dossier](03_Developpement/touchdesigner/README.md) classe les scripts par direction et marque ceux de la version finale |
+| `03_Developpement/web/` | La version en ligne : le shader de l'aquarium porté en WebGL 2, le jeu des bulles, les sons. Voir son [guide](03_Developpement/web/README.md) |
 | `03_Developpement/son/` | Fabrication des sons et banque de sons de l'installation |
 | `04_Documentation/` | Recherches, analyses, maquettes de navigateur, captures |
 | `PLAN.md`, `ROADMAP.md`, `SETUP.md` | Documents de la première direction (septembre et octobre), gardés comme trace |
@@ -124,4 +127,4 @@ Ce projet a été développé avec Claude Code, ce que le cours permet. Un pont 
 
 ## Licence
 
-Code sous licence MIT, voir [LICENSE](LICENSE). Le plugin FreenectTD garde sa propre licence (LGPL-2.1).
+Code sous licence MIT, voir [LICENSE](LICENSE). Le plugin FreenectTD garde sa propre licence (LGPL-2.1). Une partie des sons courts vient de la banque d'earshot (MIT). La version en ligne charge MediaPipe (Apache 2.0) quand le visiteur choisit de jouer avec son corps.

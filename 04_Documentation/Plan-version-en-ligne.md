@@ -1,6 +1,6 @@
 # Plan de la version en ligne de « La fenêtre »
 
-Écrit le 13 décembre 2026. À construire après la présentation en classe du mardi 15 décembre. Rien n'est commencé.
+Écrit le 13 décembre 2026. Construite le 13 décembre dans `03_Developpement/web/`, en ligne sur https://philver05.github.io/Projet-Reflet/. Décisions prises en route : la webcam est offerte dès l'entrée (détourage par MediaPipe, dans le navigateur), le clap est remplacé par la barre d'espace. Reste à essayer sur un vrai téléphone et devant une vraie webcam.
 
 ## Le but
 

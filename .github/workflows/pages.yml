@@ -1,0 +1,34 @@
+# Met en ligne la version web de « La fenêtre » (03_Developpement/web) sur GitHub Pages
+name: Version en ligne
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - '03_Developpement/web/**'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  publier:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.mise-en-ligne.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: 03_Developpement/web
+      - id: mise-en-ligne
+        uses: actions/deploy-pages@v4

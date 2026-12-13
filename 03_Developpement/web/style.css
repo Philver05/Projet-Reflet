@@ -312,3 +312,43 @@ a:hover { text-decoration-color: var(--eau); }
 
 .en-jeu.aux-mains #guide { display: block; }
 .sans-webgl #guide { display: none; }
+
+/* La vidéo de l'installation au mur, par-dessus l'aquarium */
+#mur {
+    width: min(92vw, 64rem, 140vh);
+    max-height: 94vh;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--texte);
+    overflow: visible;
+}
+
+#mur::backdrop { background: rgba(1, 9, 12, 0.9); }
+
+#mur video {
+    display: block;
+    width: 100%;
+    aspect-ratio: 1152 / 720;
+    background: #000;
+}
+
+#mur p {
+    margin: 0.9rem 0 0.25rem;
+    color: var(--texte-doux);
+}
+
+#mur button {
+    min-height: 2.75rem;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--texte);
+    font: inherit;
+    text-decoration: underline;
+    text-decoration-color: rgba(191, 243, 255, 0.5);
+    text-underline-offset: 0.3em;
+    cursor: pointer;
+}
+
+#mur button:hover { text-decoration-color: var(--eau); }

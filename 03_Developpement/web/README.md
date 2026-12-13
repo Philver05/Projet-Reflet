@@ -31,3 +31,5 @@ python3 -m http.server 8792
 Puis ouvrir http://localhost:8792 dans le navigateur. Aucune installation, aucune étape de construction.
 
 La mise en ligne se fait toute seule à chaque envoi sur `master` (`.github/workflows/pages.yml`).
+
+Le lien « Voir l'installation au mur » ouvre la vidéo dans la page (`js/mur.js`, `videos/installation-au-mur.mp4`), sans quitter l'aquarium.

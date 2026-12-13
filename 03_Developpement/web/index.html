@@ -12,7 +12,7 @@
     <meta property="og:image" content="https://philver05.github.io/Projet-Reflet/images/apercu.jpg">
     <meta name="twitter:card" content="summary_large_image">
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2303161b'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%23bff3ff' stroke-width='2.5'/%3E%3Ccircle cx='12.5' cy='12.5' r='2' fill='%23ffffff'/%3E%3C/svg%3E">
-    <link rel="stylesheet" href="style.css?v=7">
+    <link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
     <canvas id="vitre" tabindex="-1" aria-label="L'aquarium : des bulles montent derrière la vitre. Les percer avec la souris ou le doigt."></canvas>
@@ -35,7 +35,7 @@
                 <li>Avec les mains : pincer pour attraper une bulle, ouvrir le poing pour souffler, frapper dans ses mains pour l'onde.</li>
             </ul>
             <p class="liens">
-                <a href="https://philippe-verlain.vercel.app/web/projets.html#projet-reflet" target="_blank" rel="noopener">Voir l'installation au mur</a>
+                <a class="voir-le-mur" href="videos/installation-au-mur.mp4">Voir l'installation au mur</a>
                 <a href="https://github.com/Philver05/Projet-Reflet" target="_blank" rel="noopener">Le code sur GitHub</a>
             </p>
             <p class="signature">Philippe Verlain, Techniques d'intégration multimédia, 2026</p>
@@ -44,9 +44,15 @@
 
     <div id="secours">
         <h1>Reflet <span>la fenêtre</span></h1>
-        <p>Ce navigateur ne peut pas afficher l'aquarium (WebGL 2 est absent). La vidéo de l'installation est sur le portfolio.</p>
-        <p class="liens"><a href="https://philippe-verlain.vercel.app/web/projets.html#projet-reflet" target="_blank" rel="noopener">Voir l'installation au mur</a></p>
+        <p>Ce navigateur ne peut pas afficher l'aquarium (WebGL 2 est absent). L'installation au mur se regarde en vidéo.</p>
+        <p class="liens"><a class="voir-le-mur" href="videos/installation-au-mur.mp4">Voir l'installation au mur</a></p>
     </div>
+
+    <dialog id="mur" aria-label="L'installation au mur">
+        <video controls playsinline preload="none" poster="images/installation-au-mur.jpg" src="videos/installation-au-mur.mp4"></video>
+        <p>L'installation au Cégep de Matane : une Kinect, un projecteur, un mur. Le visiteur joue avec tout son corps.</p>
+        <form method="dialog"><button type="submit">Revenir à l'aquarium</button></form>
+    </dialog>
 
     <div id="outils">
         <button id="son" type="button" aria-pressed="false" aria-label="Couper le son">
@@ -62,6 +68,7 @@
     <canvas id="guide" width="240" height="180" aria-hidden="true"></canvas>
     <p id="indice" aria-live="polite"></p>
 
+    <script src="js/mur.js?v=8" defer></script>
     <script type="module" src="js/main.js?v=7"></script>
     <noscript><p class="sans-script">Cette page a besoin de JavaScript pour afficher l'aquarium.</p></noscript>
 </body>

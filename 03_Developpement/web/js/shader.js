@@ -46,6 +46,9 @@ uniform vec4 uEtats[16];
 uniform sampler2D uSilhouette;
 // x, y : la main (souris ou doigt) sur la vitre, en mètres, z : son éclat, w : largeur sur hauteur de l'image de la webcam quand elle sculpte le corps (0 sinon)
 uniform vec4 uMain;
+// Le cadre de la webcam posé dans l'aquarium. x, y : sa largeur et sa hauteur en mètres, z : la distance de la
+// sculpture à la vitre, w : son épaisseur
+uniform vec4 uCadre;
 
 float h3(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float bruit(vec3 x)
@@ -280,7 +283,7 @@ void main()
     // blanches. Vues depuis l'œil, les tranches glissent les unes devant les autres : la sculpture a un volume
     if (uMain.w > 0.01)
     {
-        float devant = 0.9, epaisseur = 0.9;
+        float devant = uCadre.z, epaisseur = uCadre.w;
         vec3 sculpture = vec3(0.0);
         for (int k = 0; k < TRANCHES; k++)
         {
@@ -288,8 +291,8 @@ void main()
             float tp = (zk - vitre.z) / dir.z;
             if (tp < 0.0 || tp > tf) continue;
             vec3 p = vitre + dir * tp;
-            // La silhouette occupe le milieu de l'aquarium, à la taille d'un buste qu'on regarde dans une vitrine
-            vec2 uvc = vec2(p.x / (ecran.y * 0.92 * uMain.w) + 0.5, (p.y + 0.15) / (ecran.y * 0.92) + 0.5);
+            // Le cadre de la caméra couvre toute la vitre : une main au bord de l'image est au bord de l'écran
+            vec2 uvc = vec2(p.x / uCadre.x + 0.5, p.y / uCadre.y + 0.5);
             if (uvc.x < 0.0 || uvc.x > 1.0 || uvc.y < 0.0 || uvc.y > 1.0) continue;
             vec4 c = texture(uSilhouette, uvc);
             if (c.g < 0.03) continue;

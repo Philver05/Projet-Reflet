@@ -16,6 +16,9 @@ const OS = [[0, 1], [1, 2], [2, 3], [3, 4], [0, 5], [5, 6], [6, 7], [7, 8], [9, 
 const PAUME = [0, 1, 5, 9, 13, 17];
 // Le clap : les deux paumes se rejoignent après avoir été écartées (distances en largeurs de main)
 const CLAP_PRES = 1.1, CLAP_LOIN = 2.2;
+// La sculpture des mains : sa distance à la vitre et son épaisseur, en mètres. La part de l'image de la caméra
+// qui couvre l'écran
+const DEVANT = 0.3, EPAISSEUR = 0.35, MARGE = 0.85;
 
 export async function suiveur(mode = 'VIDEO') {
     const { FilesetResolver, HandLandmarker } = await import(`${BIBLIOTHEQUE}/vision_bundle.mjs`);
@@ -42,16 +45,26 @@ export function mains(au_clap = () => {}) {
     const presence = new Float32Array(L * H);
     const points = new Uint8Array(L * H * 4);
     const etat = {
-        actif: true, vu: false, presence: 0, cx: 0, cy: 0, oeil: [0, 0, 3], proportion: 4 / 3, salle_h: 2.9,
+        actif: true, vu: false, presence: 0, cx: 0, cy: 0, oeil: [0, 0, 3], proportion: 4 / 3,
+        // Le cadre de la caméra dans l'aquarium : largeur, hauteur, distance à la vitre, épaisseur de la sculpture
+        cadre: [5.2, 3.9, DEVANT, EPAISSEUR],
         change: false, nombre: 0, claps: 0,
     };
     // Les points des mains dans l'aquarium, pour le contact avec les bulles : [x, y, rayon]
     let touches = [];
     let ecartees = false;
 
-    const largeur = () => etat.salle_h * 0.92 * etat.proportion, hauteur = () => etat.salle_h * 0.92;
+    // Le cadre de la caméra couvre toute la vitre, sans déformer les mains. Les mains sont sculptées près de la
+    // vitre, à la profondeur des bulles : vues de l'œil, elles tombent sur les bulles qu'elles touchent. Le bord de
+    // l'image de la caméra dépasse un peu de l'écran (MARGE) : pas besoin de sortir du champ pour atteindre un coin
+    etat.cadrer = (salle, distance_de_l_oeil = 3.0) => {
+        const recul = (distance_de_l_oeil + DEVANT + EPAISSEUR * 0.5) / distance_de_l_oeil;
+        const hauteur = Math.max(salle.h, salle.l / etat.proportion) * recul / MARGE;
+        etat.cadre[0] = hauteur * etat.proportion;
+        etat.cadre[1] = hauteur;
+    };
     // De l'image de la caméra à l'aquarium : même correspondance que la sculpture dans le shader, en miroir
-    const en_salle = (p) => [(0.5 - p.x) * largeur(), (0.5 - p.y) * hauteur() - 0.15];
+    const en_salle = (p) => [(0.5 - p.x) * etat.cadre[0], (0.5 - p.y) * etat.cadre[1]];
 
     function flouter() {
         const r = RAYON_DU_FLOU, n = 2 * r + 1;
@@ -132,8 +145,8 @@ export function mains(au_clap = () => {}) {
         etat.cx += (mx - etat.cx) * 0.35;
         etat.cy += (my - etat.cy) * 0.35;
         // La perspective suit les mains, comme elle suit la souris
-        etat.oeil[0] = etat.cx * 0.7;
-        etat.oeil[1] = etat.cy * 0.55;
+        etat.oeil[0] = etat.cx * 0.4;
+        etat.oeil[1] = etat.cy * 0.35;
         etat.oeil[2] = 3.0;
         if (paumes.length === 2) {
             const ecart = Math.hypot(paumes[0][0] - paumes[1][0], paumes[0][1] - paumes[1][1]) / ((paumes[0][2] + paumes[1][2]) / 2);

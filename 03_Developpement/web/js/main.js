@@ -46,7 +46,7 @@ function programme(qualite) {
     gl.linkProgram(p);
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
     const lieux = {};
-    for (const nom of ['uTemps', 'uOeil', 'uBoite', 'uCorps', 'uAmbiance', 'uChoc', 'uFinal', 'uBulles', 'uEtats', 'uSilhouette', 'uMain'])
+    for (const nom of ['uTemps', 'uOeil', 'uBoite', 'uCorps', 'uAmbiance', 'uChoc', 'uFinal', 'uBulles', 'uEtats', 'uSilhouette', 'uMain', 'uCadre'])
         lieux[nom] = gl.getUniformLocation(p, nom);
     return { p, lieux };
 }
@@ -191,7 +191,7 @@ function demarrer() {
             MAIN.ax = MAIN.x;
             MAIN.ay = MAIN.y;
         }
-        if (corps) { corps.salle_h = SALLE.h; corps.televerser(gl, silhouette); }
+        if (corps) { corps.cadrer(SALLE, OEIL[2]); corps.televerser(gl, silhouette); }
         const u = jeu.uniformes(), { lieux } = prog;
         gl.useProgram(prog.p);
         gl.uniform4f(lieux.uTemps, ETAT.temps, 0, 0, 0);
@@ -206,6 +206,7 @@ function demarrer() {
         gl.uniform4fv(lieux.uBulles, u.bulles);
         gl.uniform4fv(lieux.uEtats, u.etats);
         gl.uniform4f(lieux.uMain, MAIN.x, MAIN.y, au_corps ? 0 : MAIN.eclat, au_corps ? corps.proportion : 0);
+        if (au_corps) gl.uniform4f(lieux.uCadre, corps.cadre[0], corps.cadre[1], corps.cadre[2], corps.cadre[3]);
         gl.activeTexture(gl.TEXTURE0);
         gl.bindTexture(gl.TEXTURE_2D, silhouette);
         gl.uniform1i(lieux.uSilhouette, 0);

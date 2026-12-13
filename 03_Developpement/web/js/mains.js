@@ -28,7 +28,10 @@ const TAILLE_DES_MAINS = 0.35;
 const IMAGES_DE_MAINTIEN = 8;
 // Les gestes, en longueurs de paume. Pincer : le pouce et l'index se touchent. Le poing : les bouts des doigts
 // reviennent près du poignet
-const PINCE_FERMEE = 0.3, PINCE_OUVERTE = 0.5, POING_FERME = 1.2, POING_OUVERT = 1.65;
+const PINCE_FERMEE = 0.45, PINCE_OUVERTE = 0.7, POING_FERME = 1.2, POING_OUVERT = 1.65;
+// En dessous de cet écart entre le pouce et l'index, la main s'apprête à pincer : elle ne perce déjà plus, pour
+// qu'on puisse fermer les doigts sur une bulle sans la crever
+const PINCE_PROCHE = 0.85;
 
 export async function suiveur(mode = 'VIDEO') {
     const { FilesetResolver, HandLandmarker } = await import(`${BIBLIOTHEQUE}/vision_bundle.mjs`);
@@ -180,6 +183,7 @@ export function mains(au_clap = () => {}, au_souffle = () => {}) {
         piste.souffle = etait_poing && !piste.poing && piste.age > 10;
         const serre = ecart(p[4], p[8]) / taille;
         piste.pince = !piste.poing && (piste.pince ? serre < PINCE_OUVERTE : serre < PINCE_FERMEE);
+        piste.presque = serre < PINCE_PROCHE;
     }
 
     etat.recevoir = (vues) => {
@@ -225,7 +229,7 @@ export function mains(au_clap = () => {}, au_souffle = () => {}) {
                 const x = (dans_la_salle[4][0] + dans_la_salle[8][0]) / 2, y = (dans_la_salle[4][1] + dans_la_salle[8][1]) / 2;
                 const avant = anciennes.find((q) => q.id === piste.id);
                 etat.pinces.push({ id: piste.id, x, y, vx: avant ? x - avant.x : 0, vy: avant ? y - avant.y : 0 });
-            } else if (!piste.poing) {
+            } else if (!piste.poing && !piste.presque) {
                 for (const q of dans_la_salle) touches.push([q[0], q[1], taille * 0.2]);
                 touches.push([paume[0], paume[1], taille * 0.5]);
             }

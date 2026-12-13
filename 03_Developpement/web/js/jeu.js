@@ -37,7 +37,7 @@ const IMAGES_AVANT_DERIVE = 60 * 5, IMAGES_AVANT_DOREE = 60 * 8, IMAGES_AVANT_SA
 const SALLE = { l: 4.6, h: 2.9, present: false, vu: false, cx: 0, cy: 0, touche: () => false, pinces: [] };
 // Les gestes des mains (webcam) : bulles attrapées, bulles soufflées
 export const GESTES = { prises: 0, souffles: 0 };
-const PORTEE_DE_LA_PINCE = 0.22, PORTEE_DU_SOUFFLE = 1.3;
+const PORTEE_DE_LA_PINCE = 0.4, PORTEE_DU_SOUFFLE = 1.9;
 
 // Sur un écran étroit (téléphone), les bulles occupent plus de largeur et sont moins nombreuses
 const etendue = () => SALLE.l * (SALLE.l < 2.4 ? 0.4 : 0.32);
@@ -68,12 +68,12 @@ export function souffler(x, y) {
         if (b.attente > 0 || b.eclat > 0 || b.tenue) continue;
         const d = Math.hypot(b.x - x, b.y - y);
         if (d > PORTEE_DU_SOUFFLE) continue;
-        const force = 0.07 * (1 - d / PORTEE_DU_SOUFFLE), a = d > 0.01 ? Math.atan2(b.y - y, b.x - x) : Math.random() * 6.28;
+        const force = 0.17 * (1 - d / PORTEE_DU_SOUFFLE), a = d > 0.01 ? Math.atan2(b.y - y, b.x - x) : Math.random() * 6.28;
         b.vx += Math.cos(a) * force;
         b.vy += Math.sin(a) * force;
         b.grace = 20;
     }
-    choc(x, y, 0.45, false);
+    choc(x, y, 0.85, false);
 }
 
 export function changer_d_ambiance(vers = null) {

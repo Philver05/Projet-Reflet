@@ -1,6 +1,6 @@
 // « La fenêtre » dans le navigateur : la toile WebGL, la boucle, la main (souris ou doigt) et l'écran d'entrée.
 
-import { SOMMET, fragment } from './shader.js?v=6';
+import { SOMMET, fragment } from './shader.js?v=7';
 import * as jeu from './jeu.js';
 import * as son from './son.js';
 
@@ -344,7 +344,7 @@ function brancher_l_ecran() {
         // Le son se prépare dès le clic : après l'attente de la caméra, le navigateur ne le permettrait plus
         son.demarrer();
         try {
-            const module = await import('./mains.js?v=6');
+            const module = await import('./mains.js?v=7');
             corps = await module.ouvrir((message) => { etat_corps.textContent = message; }, (x, y) => {
                 // Frapper dans ses mains lance l'onde de choc, comme le clap au mur
                 if (ETAT.entre && !ETAT.panneau && jeu.CHOC.age < 0) jeu.choc(x, y);

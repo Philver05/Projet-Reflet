@@ -159,3 +159,7 @@ Chaque image de problème ou de solution reste 3 s. Non jugée en mouvement ni �
 ## Version portfolio 3 (13 déc.) : le carton de fin devient une invitation
 
 Le carton de crédits (titre, nom, outils, cégep) est remplacé par « À vous de jouer. » et un code QR vers la version en ligne, dessiné comme l'aquarium : des bulles sur une vitre claire, une bulle dorée au centre (`recherches/video-de-presentation/carton-qr.swift`). Il dure 6 s au lieu de 3,2 s et reste à l'écran à la fin, sans fondu au noir, pour laisser le temps de viser. Le reste du montage est celui de la version 2 (`monter-v3.sh`). Durée : 31,1 s. Le code est relu par machine sur le carton, sur la vidéo et sur sa version légère.
+
+## Version classe 4 (13 déc.) : le même carton à code QR
+
+La version classe 3 finit maintenant sur le carton « À vous de jouer. » avec le code QR de la version en ligne, 6 s, qui reste à l'écran (`classe-v4.sh`). Durée : 35,8 s. Les six premiers morceaux sont ceux de la version 3, sans nouvelle compression.

@@ -163,3 +163,7 @@ Le carton de crédits (titre, nom, outils, cégep) est remplacé par « À vous 
 ## Version classe 4 (13 déc.) : le même carton à code QR
 
 La version classe 3 finit maintenant sur le carton « À vous de jouer. » avec le code QR de la version en ligne, 6 s, qui reste à l'écran (`classe-v4.sh`). Durée : 35,8 s. Les six premiers morceaux sont ceux de la version 3, sans nouvelle compression.
+
+## Version classe 5 (14 déc.) : sans la partie des problèmes
+
+Philippe dira les problèmes et leurs solutions à l'oral. La vidéo ne garde que le travail : le début du portfolio (12,4 s), la montée du cœur de lumière jusqu'à la supernova (5,4 s), puis le carton à code QR (6 s). Durée : 23,9 s. Elle est coupée dans la version 4 sur ses images clés (0 à 12,4 s, puis à partir de 24,4 s), sans nouvelle compression.

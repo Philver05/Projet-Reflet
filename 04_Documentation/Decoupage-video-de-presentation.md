@@ -177,3 +177,24 @@ Même image que la version 5 (23,9 s), nouvelle bande son. La vidéo est une pub
 - Temps forts : coup sur l'éclair du début (0,93 s), éclat sur la bulle dorée (9,8 s), montée de 4 s vers la supernova, coup sur l'éclair (17,7 s), quatre notes qui montent sur le carton.
 - Le son de la prise reste dessous, bas, pour que les bulles sonnent encore à l'image.
 - Mesures : -13 LUFS, crête -1,8 dB, écoute par machine « musique inspirante, pleine d'espoir », 6 repères sur 7 à moins de 40 ms. PAS ÉCOUTÉE par une oreille humaine.
+
+## Version classe 7 (14 déc.) : montage sur une prod
+
+Demande de Philippe : une prod de YouTube, même non libre de droits, et un montage retravaillé pour la présentation. Musique choisie par lui : « Space Coupe », de Prod. Kiwi (https://www.youtube.com/watch?v=fp1_DCBJfBw). Elle n'est pas libre de droits : la vidéo sert en classe seulement, et le fichier de musique reste hors du dépôt. Recette : `recherches/video-de-presentation/monter-prod.sh`. Durée : 27,4 s.
+
+La musique fait 97 battements par minute (mesure de 2,475 s). Le film prend la mesure d'attente, quatre mesures de basse, quatre mesures avec les cymbales, puis la pause de la musique sous le carton. Chaque coupe tombe sur un coup de basse.
+
+| N° | Dans le film | Source | Ce qu'on voit | Dans la musique |
+|---|---|---|---|---|
+| 1 | 0 à 2,5 | 85,5 à 88,0 | Le corps en sculpture, le titre | La mesure d'attente |
+| 2 | 2,5 à 4,9 | Cinq vues, 88,0 à 90,5 | Les coulisses, même geste en continu | La basse entre |
+| 3 | 4,9 à 8,4 | 108,6 à 112,0 | Les perles du lagon | Deuxième mesure |
+| 4 | 8,4 à 9,9 | 112,0 à 113,5 | La bulle dorée percée, les abysses | Coup de basse |
+| 5 | 9,9 à 12,4 | 113,5 à 116,0 | Les méduses | Coup de basse |
+| 6 | 12,4 à 14,8 | 6,7 à 9,2 | À deux, l'aurore s'ouvre sur la nuit | Les cymbales entrent |
+| 7 | 14,8 à 17,3 | 43,0 à 45,5 | La nuit étoilée, bras ouverts | Coup de basse |
+| 8 | 17,3 à 19,8 | 72,3 à 74,7 | Le cœur de lumière grandit | Coup de basse |
+| 9 | 19,8 à 22,3 | 74,7 à 77,2, image rapprochée | Jusqu'à l'éclair de la supernova | Coup de basse, puis la basse s'arrête |
+| 10 | 22,0 à 27,4 | Carton | « À vous de jouer. », code QR | La mélodie seule, qui s'éteint |
+
+Le son du jeu reste dessous, bas. Mesures : 8 coupes sur 9 à moins de 40 ms d'un coup de basse, code QR relu par machine. PAS vue en mouvement ni écoutée.

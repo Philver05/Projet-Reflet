@@ -1,0 +1,26 @@
+#!/bin/zsh
+# Vidéo de classe sur une prod : le montage est coupé sur les coups de basse de la musique.
+# usage : monter-prod.sh image-et-son.mp4 cinq-vues.mp4 titre.png carton.png musique.wav sortie.mp4
+# La musique (« Space Coupe », Prod. Kiwi) n'est pas libre de droits : la vidéo reste pour la classe,
+# et le fichier de musique ne va pas dans le dépôt.
+# Mesure 2,475 s (97 battements par minute). La basse entre à 9,96 s de la musique = 2,475 s du film.
+A=$1; B=$2; TITRE=$3; CARTON=$4; M=$5; OUT=$6
+v(){ echo "[0:v]trim=$1:$2,setpts=PTS-STARTPTS,fps=30,format=yuv420p[$3]"; }
+a(){ d=$(( $2 - $1 )); echo "[0:a]atrim=$1:$2,asetpts=PTS-STARTPTS,afade=t=in:d=0.05,afade=t=out:st=$(( d - 0.08 )):d=0.08[$3]"; }
+F="$(v 85.525 88.000 p1);$(a 85.525 88.000 a1);"       # 1 la mesure d'attente : le corps en sculpture, le titre
+F+="[2:v]format=rgba,fade=in:st=0.15:d=0.4:alpha=1,fade=out:st=1.95:d=0.4:alpha=1[tt];[p1][tt]overlay=0:0:shortest=1,format=yuv420p[v1];"
+F+="[1:v]trim=88.000:90.475,setpts=PTS-STARTPTS,fps=30,scale=1152:614,pad=1152:720:0:53,format=yuv420p[v2];$(a 88.000 90.475 a2);"   # 2 la basse entre : les coulisses
+F+="$(v 108.555 112.000 v3);$(a 108.555 112.000 a3);"   # 3 les perles du lagon
+F+="$(v 112.000 113.500 v4);$(a 112.000 113.500 a4);"   # 4 coup de basse : la bulle dorée percée, les abysses
+F+="$(v 113.500 115.980 v5);$(a 113.500 115.980 a5);"   # 5 coup de basse : les méduses
+F+="$(v 6.690 9.160 v6);$(a 6.690 9.160 a6);"           # 6 les cymbales entrent : à deux, l'aurore s'ouvre sur la nuit
+F+="$(v 43.000 45.490 v7);$(a 43.000 45.490 a7);"       # 7 la nuit étoilée, bras ouverts, la série
+F+="$(v 72.260 74.710 v8);$(a 72.260 74.710 a8);"       # 8 le cœur de lumière grandit
+F+="[0:v]trim=74.710:77.200,setpts=PTS-STARTPTS,fps=30,scale=1296:810,crop=1152:720,format=yuv420p[v9];[0:a]atrim=74.710:77.200,asetpts=PTS-STARTPTS,afade=t=in:d=0.05[a9];"   # 9 coup de basse : plus près, jusqu'à l'éclair
+F+="[3:v]fps=30,format=yuv420p[c];[v9][c]xfade=transition=fade:duration=0.3:offset=2.19[v9c];[4:a]atrim=0:5.2[s];[a9][s]acrossfade=d=0.3[a9c];"
+F+="[v1][a1][v2][a2][v3][a3][v4][a4][v5][a5][v6][a6][v7][a7][v8][a8][v9c][a9c]concat=n=9:v=1:a=1[v][jeu];"
+# La musique : la mesure d'attente et quatre mesures (7,485 à 19,86), les quatre mesures avec cymbales (29,76 à 39,66), puis la pause (39,66 et suite) sous le carton.
+F+="[5:a]atrim=7.485:19.865,asetpts=PTS-STARTPTS[m1];[5:a]atrim=29.755:46.2,asetpts=PTS-STARTPTS[m2];[m1][m2]acrossfade=d=0.01:c1=tri:c2=tri,highpass=f=28,volume=-2.5dB,afade=t=in:d=0.3,afade=t=out:st=25.4:d=2.0[mus];"
+F+="[jeu]highpass=f=180,volume=-5dB[bas];[mus][bas]amix=inputs=2:normalize=0:duration=longest,alimiter=limit=0.82:attack=3:release=80:level=false[a]"
+ffmpeg -v error -y -i $A -i $B -loop 1 -t 3 -i $TITRE -loop 1 -t 5.5 -i $CARTON -f lavfi -t 5.5 -i anullsrc=r=48000:cl=stereo -i $M \
+  -filter_complex "$F" -map "[v]" -map "[a]" -t 27.4 -c:v libx264 -crf 18 -preset medium -pix_fmt yuv420p -c:a aac -b:a 256k -ar 48000 -movflags +faststart $OUT

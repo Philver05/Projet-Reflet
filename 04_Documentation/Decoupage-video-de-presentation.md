@@ -167,3 +167,13 @@ La version classe 3 finit maintenant sur le carton « À vous de jouer. » avec 
 ## Version classe 5 (14 déc.) : sans la partie des problèmes
 
 Philippe dira les problèmes et leurs solutions à l'oral. La vidéo ne garde que le travail : le début du portfolio (12,4 s), la montée du cœur de lumière jusqu'à la supernova (5,4 s), puis le carton à code QR (6 s). Durée : 23,9 s. Elle est coupée dans la version 4 sur ses images clés (0 à 12,4 s, puis à partir de 24,4 s), sans nouvelle compression.
+
+## Version classe 6 (14 déc.) : bande son publicitaire
+
+Même image que la version 5 (23,9 s), nouvelle bande son. La vidéo est une publicité : le public entendra les vrais sons du projet en y jouant. Recette : `recherches/video-de-presentation/bande-son-classe.py`.
+
+- Musique composée sur les coupes : une mesure dure 2,6 s (92 battements par minute), les coupes de 2,2, 4,8 et 7,4 s et le carton tombent sur un premier temps. Accords : ré, si mineur, sol, si mineur, sol, la, puis ré sur le carton.
+- Nappe calculée, notes de kalimba et de célesta, pouls grave et effets (coups, montées, éclats) de la banque d'earshot. Aucun fichier téléchargé, aucun droit à vérifier.
+- Temps forts : coup sur l'éclair du début (0,93 s), éclat sur la bulle dorée (9,8 s), montée de 4 s vers la supernova, coup sur l'éclair (17,7 s), quatre notes qui montent sur le carton.
+- Le son de la prise reste dessous, bas, pour que les bulles sonnent encore à l'image.
+- Mesures : -13 LUFS, crête -1,8 dB, écoute par machine « musique inspirante, pleine d'espoir », 6 repères sur 7 à moins de 40 ms. PAS ÉCOUTÉE par une oreille humaine.

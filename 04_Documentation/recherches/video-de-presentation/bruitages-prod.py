@@ -1,4 +1,4 @@
-"""Bruitages de la vidéo de classe montée sur la prod (version 8).
+"""Bruitages de la vidéo de classe montée sur la prod (version 9).
 
 Usage (Python d'earshot) : bruitages-prod.py <dossier de travail> <effets.wav>
 
@@ -69,7 +69,7 @@ bulle(13.315, 'Ab5', 0.60, -0.1)
 poser(banque('mallet/up4', pitch='Ab5'), 15.39, 0.42, 0.336)
 bulle(15.39, 'Db5', 0.55, 0.15)
 # 8 le cœur de lumière : un souffle sur la coupe, la montée, le battement
-poser(banque('swipe/velvet'), 17.335, 0.20, 0.265, 0.2)
+poser(banque('swipe/velvet'), 16.70, 0.20, 0.265, 0.2)
 poser(banque('riser/air', dur=2.4), 19.74, 0.34, 2.39)
 poser(banque('reverse_swell/dark'), 18.265, 0.34, 0.57)
 # 9 la supernova : un souffle à l'envers, puis le coup, sur le dernier coup de basse

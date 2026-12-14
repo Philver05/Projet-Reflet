@@ -221,3 +221,13 @@ Méthode reprise des leçons de montage : dérushage à l'image (les éclats de 
 Son, en quatre pistes : la prod, les souffles dont le sommet tombe sur trois coupes, un coup grave sur la supernova seulement, et les bulles. Chaque bulle percée vue à l'image a son bruit (un « ploc » mouillé et une goutte claire, deux couches au plus), accordé sur la prod (la bémol mineur) et passé dans la même petite salle. Rien sous 120 Hz dans les bruitages, pour laisser la place à la basse. Niveau : crête -1,4 dB.
 
 Vérifié : planche de raccords de chaque coupe (les éclats tombent à moins de trois images des coups de basse), code QR relu par machine. PAS FAIT : la regarder en continu comme un spectateur et l'écouter.
+
+## Version classe 9 (14 déc.) : trois moments mous corrigés
+
+Philippe valide la version 8 et demande d'améliorer encore, à mon jugement. Film regardé image par image (cinq images par seconde, deux planches). Trois moments mous corrigés, sans toucher aux temps forts :
+
+- Les coulisses restaient figées 2,5 s juste après l'entrée de la basse. Au deuxième coup de basse (3,4 s), on se rapproche du mur filmé dans le hall (« Le mur, vu du public »), dans le même geste.
+- La fin du plan des abysses était vide (une seconde debout dans le noir). Le plan est joué à 1,25 fois la vitesse (source 115,63 à 118,73) : l'éclair, les ondes et les bulles percées remplissent le plan jusqu'à la coupe.
+- La nuit étoilée s'éteignait une seconde avant la coupe. Elle sort sur le temps (16,7 s) et le cœur de lumière a trois secondes pour grandir avant la supernova.
+
+Le reste est celui de la version 8. Vérifié : planche de raccords des coupes touchées, code QR relu par machine. PAS regardée en continu ni écoutée.

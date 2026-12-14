@@ -231,3 +231,12 @@ Philippe valide la version 8 et demande d'améliorer encore, à mon jugement. Fi
 - La nuit étoilée s'éteignait une seconde avant la coupe. Elle sort sur le temps (16,7 s) et le cœur de lumière a trois secondes pour grandir avant la supernova.
 
 Le reste est celui de la version 8. Vérifié : planche de raccords des coupes touchées, code QR relu par machine. PAS regardée en continu ni écoutée.
+
+## Version classe 10 (14 déc.) : mur net et ralenti recalculé
+
+Philippe demande de peaufiner encore, à mon jugement. Deux défauts techniques corrigés, le découpage et le son ne changent pas :
+
+- Le plan du mur (3,4 à 4,9 s) était un agrandissement de la vignette des cinq vues, donc flou. Il vient maintenant du rush de la caméra (`pont/vues/film-finale-4-dec/mur.mkv`, 1280 × 720, hors dépôt), recadré sur le mur. La recette `monter-prod.sh` prend ce fichier en huitième argument.
+- Le ralenti de la supernova mélangeait les images deux à deux (silhouettes dédoublées, vues sur six images consécutives). Les images intermédiaires sont maintenant calculées par compensation de mouvement (`minterpolate`, mode `mci`).
+
+Vérifié : planche de raccords des coupes touchées, six images consécutives du ralenti vues en grand (plus de double contour), code QR relu par machine, crête -1,4 dB. PAS regardée en continu ni écoutée.

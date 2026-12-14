@@ -198,3 +198,26 @@ La musique fait 97 battements par minute (mesure de 2,475 s). Le film prend la m
 | 10 | 22,0 à 27,4 | Carton | « À vous de jouer. », code QR | La mélodie seule, qui s'éteint |
 
 Le son du jeu reste dessous, bas. Mesures : 8 coupes sur 9 à moins de 40 ms d'un coup de basse, code QR relu par machine. PAS vue en mouvement ni écoutée.
+
+## Version classe 8 (14 déc.) : vrai montage sur la prod, bulles en avant
+
+Demande de Philippe : revoir les plans un par un pour qu'ils collent à la prod, mettre le bruit des bulles en avant, et monter comme dans le hub audiovisuel et la pub Nike. Recettes : `recherches/video-de-presentation/monter-prod.sh` (image et mélange) et `bruitages-prod.py` (bruitages). Durée : 27,4 s. Musique sous droits : classe seulement.
+
+Méthode reprise des leçons de montage : dérushage à l'image (les éclats de bulles sont repérés par différence d'images, puis vérifiés en grand, parce que le son de la prise ne suffit pas à les dater), coupes sur les vrais coups de basse et non sur une grille, un geste fort par coup de basse, trois valeurs de plan (large, large avec avance lente, rapproché), planche de raccords à 30 images par seconde pour chaque coupe.
+
+| N° | Dans le film | Source | Valeur | Ce qu'on voit | Ce qui tombe sur la musique |
+|---|---|---|---|---|---|
+| 1 | 0 à 2,5 | 86,06 à 88,54 | Large, avance lente | Seul dans l'aquarium, deux bulles percées, le titre | L'attente, bulles seules dans le calme |
+| 2 | 2,5 à 4,9 | Cinq vues, 88,54 à 91,0 | Cinq vues | Les coulisses, même geste en continu | La basse entre sur la bulle percée |
+| 3 | 4,9 à 8,4 | 110,10 à 113,55 | Large, avance lente | Série réussie, bulle dorée, les abysses | La série sur la coupe, la bulle dorée sur le temps (6,8 s) |
+| 4 | 8,4 à 9,9 | 114,13 à 115,63 | Rapproché | Les méduses, une bulle percée dans la main | Coup de basse à la coupe |
+| 5 | 9,9 à 12,4 | 115,63 à 118,11 | Large | La bulle dorée des abysses, l'éclair | L'éclair sur le coup de basse |
+| 6 | 12,4 à 14,8 | 6,69 à 9,16 | Large | À deux, l'aurore percée, la vitre s'ouvre | Les cymbales entrent, l'éclair sur le coup de basse (13,3 s) |
+| 7 | 14,8 à 17,3 | 44,09 à 46,58 | Rapproché | La nuit étoilée, bras ouverts, la série | La série sur le coup de basse (15,4 s) |
+| 8 | 17,3 à 19,8 | 74,69 à 77,14 | Large | Le cœur de lumière bat | Le battement sur le coup de basse (18,3 s) |
+| 9 | 19,8 à 22,3 | 77,14 à 78,39, ralenti de moitié | Large resserré | La supernova éclate | L'éclair sur le dernier coup de basse, puis la basse s'arrête |
+| 10 | 22,0 à 27,4 | Carton | | « À vous de jouer. », code QR | La mélodie seule, qui s'éteint |
+
+Son, en quatre pistes : la prod, les souffles dont le sommet tombe sur trois coupes, un coup grave sur la supernova seulement, et les bulles. Chaque bulle percée vue à l'image a son bruit (un « ploc » mouillé et une goutte claire, deux couches au plus), accordé sur la prod (la bémol mineur) et passé dans la même petite salle. Rien sous 120 Hz dans les bruitages, pour laisser la place à la basse. Niveau : crête -1,4 dB.
+
+Vérifié : planche de raccords de chaque coupe (les éclats tombent à moins de trois images des coups de basse), code QR relu par machine. PAS FAIT : la regarder en continu comme un spectateur et l'écouter.
